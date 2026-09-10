@@ -20,7 +20,7 @@ from src.graph.workers.signal_collection import signal_collection_node
 SUPERVISOR = "supervisor"
 
 
-def build_graph(checkpointer=None) -> CompiledStateGraph:
+def build_graph(checkpointer=None, interrupt_before: list[str] | None = None) -> CompiledStateGraph:
     graph = StateGraph(ClaimInvestigationState)
 
     graph.add_node(SUPERVISOR, supervisor_node)
@@ -46,7 +46,7 @@ def build_graph(checkpointer=None) -> CompiledStateGraph:
     graph.add_edge(WORKER_EVIDENCE_SUMMARY, SUPERVISOR)
     graph.add_edge(WORKER_REFERRAL, SUPERVISOR)
 
-    return graph.compile(checkpointer=checkpointer)
+    return graph.compile(checkpointer=checkpointer, interrupt_before=interrupt_before)
 
 
 def run_claim(app: CompiledStateGraph, state: ClaimInvestigationState, config: dict | None = None) -> ClaimInvestigationState:
