@@ -49,12 +49,28 @@ class LocalEmbeddingFunction(EmbeddingFunction):
         return f"local-sentence-transformer:{EMBEDDING_MODEL_NAME}"
 
 
+_embedding_function_cache: LocalEmbeddingFunction | None = None
+
+
+def _get_embedding_function() -> LocalEmbeddingFunction:
+    """Loads the SentenceTransformer model once per process and reuses it —
+    each fresh instantiation costs several seconds re-loading weights from
+    disk, which would otherwise make every graph run (any node that writes
+    to memory) noticeably slower for no benefit. The embedding function
+    itself doesn't depend on which `db_path`/collection it's attached to,
+    so sharing one instance across different `open_store()` calls is safe."""
+    global _embedding_function_cache
+    if _embedding_function_cache is None:
+        _embedding_function_cache = LocalEmbeddingFunction()
+    return _embedding_function_cache
+
+
 def open_store(db_path: str = DEFAULT_DB_PATH):
     """Opens (creating if needed) the persistent semantic memory collection
     at `db_path`. A fresh call with the same `db_path` — including from a
     new process — reconnects to the same on-disk data."""
     client = chromadb.PersistentClient(path=db_path)
-    return client.get_or_create_collection(COLLECTION_NAME, embedding_function=LocalEmbeddingFunction())
+    return client.get_or_create_collection(COLLECTION_NAME, embedding_function=_get_embedding_function())
 
 
 def write_fact(
@@ -63,16 +79,22 @@ def write_fact(
     fact_text: str,
     importance: float = 0.5,
     written_at: float | None = None,
+    fact_id: str | None = None,
 ) -> str:
-    fact_id = str(uuid.uuid4())
+    """Writes a fact. If `fact_id` is omitted, a random id is generated (a
+    fresh, never-colliding entry every call). If `fact_id` is given, an
+    existing entry with that id is *updated* (upsert) rather than
+    duplicated — used by callers that want "latest outcome for X" semantics,
+    e.g. one memory entry per claim, updated if the claim is re-investigated."""
     written_at = time.time() if written_at is None else written_at
-    collection.add(
-        ids=[fact_id],
-        documents=[fact_text],
-        metadatas=[
-            {"session_id": session_id, "importance": importance, "written_at": written_at}
-        ],
-    )
+    metadata = {"session_id": session_id, "importance": importance, "written_at": written_at}
+
+    if fact_id is None:
+        fact_id = str(uuid.uuid4())
+        collection.add(ids=[fact_id], documents=[fact_text], metadatas=[metadata])
+    else:
+        collection.upsert(ids=[fact_id], documents=[fact_text], metadatas=[metadata])
+
     return fact_id
 
 
