@@ -1,0 +1,15 @@
+# Approved stack per docs/ref_doc.md Section 4 (Google Gemini only, no Docker,
+# no external database service). Pins are added as each phase starts relying
+# on a package; this seed list declares the full stack up front for traceability.
+
+langgraph
+langgraph-checkpoint-sqlite
+langchain-mcp-adapters
+mcp
+langchain-google-genai
+langmem
+chromadb
+sentence-transformers
+pydantic
+python-dotenv
+pytest
