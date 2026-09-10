@@ -71,6 +71,14 @@ Branch: `feature/mcp-context-memory` (off `feature/langgraph-core`)
   `entity_lookup`) + 1 resource (`fraud_indicator_catalog`).
 - `src/graph/` wiring updated to consume the MCP server via
   `langchain-mcp-adapters`, replacing Phase 2's stub tools in the worker nodes.
+- **Gemini upgrade (see Section 1a):** `signal_collection` and
+  `network_analysis` become live Gemini tool-calling steps bound to the MCP
+  tools above — the model decides how to use tool results, replacing Phase
+  2's hardcoded keyword/lookup stubs entirely. `evidence_summary` and
+  `referral`/`clearance` are upgraded to real Gemini calls producing genuine
+  natural-language reasoning and rationale, replacing Phase 2's templated
+  string output. `src/config.py` (deferred from Phase 2) is added here to
+  load `GEMINI_API_KEY` and model settings.
 - `docs/mcp-integration-decision.md`: MCP vs. direct API vs. direct-DB vs. A2A
   writeup.
 - `evidence/phase3_mcp_tool_call_transcript.md`: committed transcript showing the
@@ -100,10 +108,19 @@ Branch: `feature/rag-reflection` (off `feature/mcp-context-memory`)
   documents.
 - `src/rag/`: Chroma/FAISS-backed retrieval tool the agent decides to call
   in-loop (not a fixed pipeline step) for fraud-indicator/typology lookups.
+  **Gemini upgrade (see Section 1a):** the call-or-don't-call decision must be
+  a live Gemini tool-calling choice (the model is given the retrieval tool
+  and decides whether the claim warrants it) — a Python `if` on a keyword or
+  field would not satisfy "retrieval inside the loop, not a fixed step."
 - `evidence/phase4_rag_decision_trace.md`: trace showing the agent choosing to
-  call the RAG tool during a run.
+  call the RAG tool during a run, including a case where it chooses not to.
 - `src/reflection/self_healing_loop.py`: re-plan/retry on tool failure or
   low-confidence output, with explicit timeout, retry, and exit conditions.
+  **Gemini upgrade (see Section 1a):** the low-confidence judgment that
+  triggers a retry must come from real model reasoning (e.g. a structured
+  confidence field Gemini returns, or a separate reflection call critiquing
+  the prior output) — a hardcoded numeric threshold alone is not sufficient,
+  though a threshold may still gate the model-produced confidence value.
 - `evidence/phase4_reflection_trace.md`: committed trace of the self-healing loop
   firing (e.g. simulated tool failure recovered).
 
@@ -143,6 +160,50 @@ Branch: `feature/polish-reproducibility` (off `feature/rag-reflection`)
 - NFR-01 (no secrets, `.env.example`), NFR-02 (single-command run, sample inputs,
   README quick-start).
 - Rubric — Agentic RAG & Reproducibility, remainder: Reproducibility/secrets (4).
+
+---
+
+## 1a. LLM Integration Requirements (Gemini)
+
+As of the end of Phase 2, every node in the graph — including `supervisor`'s
+routing function — is deterministic Python with zero live model calls. That
+was correct and sufficient for AC-01, AC-02, AC-03, AC-04, AC-05, which are
+structural (typed state, graph topology, routing, validation, checkpointing)
+and don't require reasoning. It stops being sufficient once later phases
+require the *content* of a node's decision to be genuine model reasoning
+rather than a scripted rule. This section is the explicit, trackable
+commitment for which nodes change and when.
+
+**Stays deterministic Python forever (this is normal, not a shortcut):**
+`supervisor` / `route_from_supervisor`. Routing/dispatch between nodes is
+plumbing, not reasoning — LangGraph conditional edges are conventionally
+plain functions inspecting state even in fully agentic production systems.
+Making the dispatcher itself call an LLM would add latency and cost for no
+rubric benefit; nothing in AC-02/AC-03 requires it.
+
+**Upgraded from stub to live Gemini calls in Phase 3:**
+- `signal_collection`, `network_analysis` — become Gemini tool-calling steps
+  bound to the new MCP server's tools (`langchain-mcp-adapters`), replacing
+  Phase 2's hardcoded keyword-match and lookup-table stubs. The model decides
+  how to use tool results, not a Python `if`.
+- `evidence_summary`, `referral`/`clearance` — upgraded to real Gemini calls
+  producing genuine natural-language reasoning and rationale, replacing Phase
+  2's templated string output (`"; ".join(parts)` and f-strings).
+- `src/config.py` is added in Phase 3 to load `GEMINI_API_KEY` and model
+  settings (deferred from Phase 2 per D-5, since nothing needed it yet).
+
+**Must be live Gemini calls in Phase 4 (not deferrable to a later polish
+pass — these ACs are only satisfiable with real model reasoning):**
+- AC-11 (agentic-RAG): the decision to call the retrieval tool must be the
+  model's own tool-calling choice, given the claim and the RAG tool
+  definition — not a Python condition on a field or keyword. "Retrieval
+  inside the loop, not a fixed step" is the literal AC-11 wording and is not
+  satisfiable by a hardcoded `if`.
+- AC-12 (reflection/self-healing): the "low-confidence" judgment that
+  triggers a retry must come from real model output — either a structured
+  confidence field Gemini returns with its answer, or a separate reflection
+  call that critiques the prior output — not a hardcoded numeric threshold
+  standing alone (a threshold may still gate a model-produced value).
 
 ---
 

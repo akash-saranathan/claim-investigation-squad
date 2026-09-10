@@ -3,7 +3,10 @@
 Each criterion below restates the corresponding AC-NN from `docs/ref_doc.md`
 Section 5.1 as a concrete, testable check, with the artifact that proves it.
 Status reflects which build phase (see `plan.md` Section 1) has landed; the
-artifact column is finalized once that phase's branch carries the work.
+artifact column is finalized once that phase's branch carries the work. See
+`plan.md` Section 1a for which nodes are required to make live Gemini calls
+(as opposed to deterministic stub logic) starting Phase 3, and why AC-11 and
+AC-12 specifically cannot be satisfied without one.
 
 | ID | Testable check | Phase | Evidence artifact | Status |
 |---|---|---|---|---|
