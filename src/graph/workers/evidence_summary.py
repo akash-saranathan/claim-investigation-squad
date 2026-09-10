@@ -43,6 +43,13 @@ def evidence_summary_node(state: ClaimInvestigationState) -> dict:
     assert state.signal_result is not None, "signal_result must be set before evidence_summary runs"
     # network_result may be absent: the supervisor's conditional edge skips
     # network_analysis for claims with no signal-collection findings at all
-    # (AC-03) — treated as "no known links" rather than an error.
-    network_result = state.network_result or NetworkAnalysisResult()
-    return {"evidence_summary": summarize_evidence(state.signal_result, network_result)}
+    # (AC-03) — treated as "no known links" rather than an error. The default
+    # is written back onto state so the supervisor's "network_result is None"
+    # check is satisfied on the next dispatch and the skip path terminates.
+    update: dict = {}
+    network_result = state.network_result
+    if network_result is None:
+        network_result = NetworkAnalysisResult()
+        update["network_result"] = network_result
+    update["evidence_summary"] = summarize_evidence(state.signal_result, network_result)
+    return update
