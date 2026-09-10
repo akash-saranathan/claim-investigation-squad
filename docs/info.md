@@ -36,7 +36,7 @@ of 100 marks) in full, plus NFR-05 (synthetic data only) and NFR-06
 
 ---
 
-## Phase 2 — LangGraph Core — IN PROGRESS
+## Phase 2 — LangGraph Core — DONE (AC-01–AC-05)
 
 **What this phase is for:** building the actual graph — the shared data
 structure that flows through the system, the supervisor that routes a claim
@@ -45,25 +45,42 @@ the ability to pause/resume an investigation.
 
 **Branch:** `feature/langgraph-core` (off `feature/business-case`)
 
-**Files created so far:**
+**Files created and what each covers:**
 
-| File | What it contains | Status |
-|---|---|---|
-| `pyproject.toml` | One-line pytest config so tests can `import` project code from the repo root regardless of which folder pytest is run from. | done |
-| `src/graph/state.py` | The typed "state" object (AC-01) — the single structured record that gets passed from node to node as a claim moves through the graph. Defines: the claim itself, its (untrusted) narrative text, and empty slots for each worker's output (signal-collection result, network-analysis result, evidence summary, referral decision) that get filled in as the graph runs. | written, not yet test-verified |
-| `tests/test_state.py` | Automated checks proving the state object works as intended: a fresh state starts with worker fields empty, a claim missing a required field is rejected outright (this is what "structured/validated" means in practice), and narrative text defaults to untrusted. | written, not yet run (waiting on the Python environment below) |
+| File | What it contains |
+|---|---|
+| `pyproject.toml` | One-line pytest config so tests can `import` project code from the repo root regardless of which folder pytest is run from. |
+| `src/graph/state.py` | The typed "state" object (AC-01) — the single structured record passed from node to node. Defines the claim itself, its (untrusted) narrative text, and slots for each worker's output. |
+| `src/graph/workers/signal_collection.py` | Deterministic rule-based fraud-signal check (high claim value, repeat-entity wording, missing documentation) — a Phase 2 stand-in for the MCP `fraud_rules`/`claim_history` tools that land in Phase 3. |
+| `src/graph/workers/network_analysis.py` | A small embedded synthetic entity-link table (standing in for the MCP `entity_lookup` tool) that flags whether a claimant shares links with prior claims. |
+| `src/graph/workers/evidence_summary.py` | Combines the two workers above into a risk level (low/medium/high) and a plain-text summary. |
+| `src/graph/workers/referral.py` | Drafts the terminal decision: refer to SIU (high risk) or clear (low/medium risk). |
+| `src/graph/supervisor.py` | The supervisor hub node plus `route_from_supervisor` — the conditional-edge function that both dispatches to whichever worker hasn't run yet (AC-02) and skips network-analysis entirely when signal-collection found nothing worth linking (AC-03, a genuine state-driven branch, not just sequential dispatch). |
+| `src/graph/build_graph.py` | Wires the five nodes and edges into a compiled LangGraph app; a `run_claim()` helper re-validates the final state as a typed object. |
+| `src/graph/checkpoint.py` | A SQLite-backed checkpointer (AC-05) that lets a paused investigation be resumed later — including from a brand-new process, not just an in-memory continuation. |
+| `docs/agent-pattern-rationale.md` | Why a supervisor-router loop was chosen over a static pipeline or a single ReAct agent, and how today's rule-based workers relate to the MCP/LLM-backed versions coming in Phase 3. |
+| `evidence/phase2_orchestration_transcript.md` | A real, captured run of the graph against `claim_001_strong_indicator.json`, showing every node visited and its structured JSON output, plus the outcome for all three sample claims. |
+| `tests/test_state.py`, `test_routing.py`, `test_structured_output.py`, `test_checkpoint_resume.py` | One test file per AC (01, 03, 04, 05 respectively — AC-02 is proven by the committed transcript above). All 19 tests pass. |
 
-**Still to build in this phase:** AC-02 (supervisor routes to the four
-worker agents), AC-03 (conditional/branching edges), AC-04 (structured
-validation at every node handoff — partly already in place via the state
-model, needs a dedicated test), AC-05 (checkpointer for pause/resume). These
-are being done one at a time, each with its own test, rather than all at once.
+**A bug worth noting (fixed during Phase 2):** the first version of the
+network-analysis-skip branch caused an infinite loop — the graph kept
+re-selecting the same skip path because the skipped field was never written
+back to state, so the router's "is this field still empty" check never
+changed. Fixed by having `evidence_summary` commit the (empty) default back
+onto state when it skips. Caught by `test_full_graph_skips_network_analysis_
+for_a_signal_free_claim` before it reached a committed "done" state.
 
-**Separately — Python environment setup (supporting infrastructure, not an
-AC/NFR itself):** a virtual environment (`venv/`) is being created at the
-repo root and populated with everything in `requirements.txt`, so the tests
-above can actually be executed. `venv/` itself is git-ignored and never
-committed — only the code that depends on it is.
+**Two small deviations from the original plan** (both recorded in `plan.md`
+Section 2 as D-5): the AC-03 routing logic lives inside `supervisor.py`
+rather than a separate `routing.py` file, since it's the same function that
+does the AC-02 dispatch; and `src/config.py` is deferred to Phase 3, since
+nothing in Phase 2 reads external configuration yet (the workers are
+deterministic stubs, no API key or MCP endpoint involved).
+
+**Separately — Python environment:** a virtual environment (`venv/`) was
+created at the repo root and populated from `requirements.txt` (LangGraph
+1.2.11, MCP SDK, Chroma, Sentence-Transformers, Streamlit, etc. — no CrewAI,
+no FAISS). `venv/` itself is git-ignored and never committed.
 
 ---
 

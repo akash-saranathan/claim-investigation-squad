@@ -40,8 +40,9 @@ Branch: `feature/langgraph-core` (off `feature/business-case`)
 - `src/graph/state.py`: typed state object (Pydantic) shared across nodes.
 - `src/graph/supervisor.py` + `src/graph/workers/`: supervisor routing to
   signal-collection, network-analysis, evidence-summary, and referral workers.
-- `src/graph/routing.py`: conditional edges driven by state (e.g. strong-indicator
-  → SIU referral, low-risk → clearance note).
+- Conditional edges driven by state, in `src/graph/supervisor.py` alongside
+  the dispatch function (see D-5): skips network-analysis for signal-free
+  claims, routes high-risk claims through the referral worker.
 - `src/graph/checkpoint.py`: `langgraph-checkpoint-sqlite` checkpointer wired into
   the graph for pause/resume.
 - Pydantic schemas validated at every node handoff boundary.
@@ -169,6 +170,18 @@ Branch: `feature/polish-reproducibility` (off `feature/rag-reflection`)
   data rule is stated and the seed `sample_claims/` fixtures are created there;
   every later phase reuses/extends those fixtures rather than re-establishing
   the rule.
+- **D-5 (no standalone `routing.py`; `config.py` moved to Phase 3).**
+  Implementation found that the AC-03 routing function is inseparable from the
+  AC-02 supervisor dispatch function — both are the same conditional-edge
+  callback (`route_from_supervisor`), so splitting them into `supervisor.py`
+  and `routing.py` would have meant one importing the other for no benefit.
+  The routing function stays in `src/graph/supervisor.py`; `docs/acceptance-
+  criteria.md`'s AC-03 evidence artifact is updated to match. Separately,
+  `src/config.py` (env var / settings loading) is deferred from Phase 2 to
+  Phase 3, since nothing in Phase 2 reads external configuration — the Phase 2
+  workers are deterministic stubs with no API key or MCP endpoint to
+  configure (see Phase 2's "Delivers" note above). It will be added when
+  Phase 3 introduces the Gemini API key and MCP server connection.
 
 No other deviations from the proposed 5-phase breakdown were needed — the
 reference document's scope maps cleanly onto it.
@@ -195,16 +208,15 @@ mcp_proj/
 │   ├── mcp-integration-decision.md        Phase 3
 │   └── memory-policy.md                   Phase 3
 ├── src/
-│   ├── config.py                          Phase 2
+│   ├── config.py                          Phase 3 (moved from Phase 2 — see D-5)
 │   ├── graph/
 │   │   ├── state.py                       Phase 2 — AC-01
-│   │   ├── supervisor.py                  Phase 2 — AC-02
+│   │   ├── supervisor.py                  Phase 2 — AC-02, AC-03 (routing function lives here — see D-5)
 │   │   ├── workers/
 │   │   │   ├── signal_collection.py       Phase 2
 │   │   │   ├── network_analysis.py        Phase 2
 │   │   │   ├── evidence_summary.py        Phase 2
 │   │   │   └── referral.py                Phase 2
-│   │   ├── routing.py                     Phase 2 — AC-03
 │   │   ├── checkpoint.py                  Phase 2 — AC-05
 │   │   └── build_graph.py                 Phase 2
 │   ├── context/
@@ -279,7 +291,7 @@ mcp_proj/
 |---|---|---|
 | AC-01 | 2 | `src/graph/state.py`, `tests/test_state.py` |
 | AC-02 | 2 | `src/graph/supervisor.py`, `evidence/phase2_orchestration_transcript.md` |
-| AC-03 | 2 | `src/graph/routing.py`, `tests/test_routing.py` |
+| AC-03 | 2 | `src/graph/supervisor.py`, `tests/test_routing.py` |
 | AC-04 | 2 | node Pydantic schemas, `tests/test_structured_output.py` |
 | AC-05 | 2 | `src/graph/checkpoint.py`, `tests/test_checkpoint_resume.py` |
 | AC-06 | 3 | `src/memory/short_term.py`, `long_term_store.py`, `tests/test_memory_recall.py` |
@@ -312,7 +324,7 @@ mcp_proj/
 | 3 | Single-vs-multi justification | 3 | 1 | `docs/single-vs-multi-agent.md` |
 | 4 | Typed state | 5 | 2 | `src/graph/state.py` |
 | 5 | Graph topology | 6 | 2 | `src/graph/build_graph.py`, `evidence/phase2_orchestration_transcript.md` |
-| 6 | Conditional routing | 6 | 2 | `src/graph/routing.py`, `tests/test_routing.py` |
+| 6 | Conditional routing | 6 | 2 | `src/graph/supervisor.py`, `tests/test_routing.py` |
 | 7 | Checkpointing (Deterministic) | 4 | 2 | `src/graph/checkpoint.py`, `tests/test_checkpoint_resume.py` |
 | 8 | Structured output | 3 | 2 | node schemas, `tests/test_structured_output.py` |
 | 9 | Pattern implementation | 6 | 2 | `docs/agent-pattern-rationale.md`, `src/graph/supervisor.py` |
