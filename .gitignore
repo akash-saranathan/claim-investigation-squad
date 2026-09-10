@@ -1,0 +1,24 @@
+# environment
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# local memory / vector store runtime state (not committed; evidence/*.log is)
+*.sqlite
+*.sqlite3
+chroma_db/
+.chroma/
+faiss_index/
+
+# caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
