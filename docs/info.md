@@ -89,7 +89,7 @@ no FAISS). `venv/` itself is git-ignored and never committed.
 
 ---
 
-## Phase 3 — MCP Server, Context Engineering, Tiered Memory — IN PROGRESS
+## Phase 3 — MCP Server, Context Engineering, Tiered Memory — DONE (AC-06–AC-10, NFR-03; NFR-08 pending live verification)
 
 **Branch:** `feature/mcp-context-memory` (off `feature/langgraph-core`)
 
@@ -110,13 +110,31 @@ against a mocked response. The key gets supplied later, before Phase 4.
 | `mcp_server/tools/claim_history.py`, `fraud_rules.py`, `entity_lookup.py` | The three MCP tools (AC-09 needs >=2). | done |
 | `mcp_server/resources/fraud_indicator_catalog.py` | The one required MCP resource — the fraud-typology catalog as JSON. | done |
 | `mcp_server/server.py` | Wires the above into a `FastMCP` server over stdio (`python -m mcp_server.server`). | done |
-| `tests/test_mcp_server.py` | Connects a real MCP client to the server as a subprocess over stdio (not just calling the Python functions directly) — tool discovery, all three tools, and the resource read. 7 tests, all passing. | done |
+| `tests/test_mcp_server.py` | Connects a real MCP client to the server as a subprocess over stdio (not just calling the Python functions directly) — tool discovery, all three tools, and the resource read. 7 tests. | done |
+| `src/mcp_client.py` | The `langchain-mcp-adapters` wiring (AC-10) — loads the MCP server's tools as LangChain tool objects. This is the module the worker nodes will call once the Gemini upgrade lands; today it's exercised directly (not yet wired into `src/graph/workers/`, which still use Phase 2's stub data). | done |
+| `tests/test_mcp_adapter_integration.py`, `evidence/phase3_mcp_tool_call_transcript.md` | Proof the adapter integration works end-to-end against the real server process, plus a committed transcript invoking all three tools against `claim_001`. | done |
+| `docs/mcp-integration-decision.md` | MCP vs. direct API vs. direct-DB vs. A2A, and why MCP fits this project's three domain lookups. | done |
+| `src/context/quarantine.py`, `tests/test_quarantine.py` | The one place claim narrative text may enter a prompt-shaped context — always inside a fixed labeled boundary. Tested against `claim_003`'s deliberately adversarial "ignore all instructions" narrative: the phrase stays strictly inside the delimited block, and a heuristic scanner flags it without blocking or altering it. | done |
+| `src/memory/short_term.py` | In-process, per-session working memory (AC-06's short-term tier). | done |
+| `src/memory/long_term_store.py` | Chroma-backed semantic memory with Sentence-Transformers embeddings, persisted to disk (AC-06's long-term tier). Recall is proven by *semantic* similarity — the test query is worded differently from the stored fact. | done |
+| `tests/test_cross_session_persistence.py`, `evidence/phase3_memory_cross_session_test_output.log` | AC-07 proof, done as rigorously as possible: one OS subprocess writes a fact and exits completely; a second, independent subprocess opens the same on-disk path and recalls it — not just two Python objects in one test process. | done |
+| `src/memory/eviction_policy.py`, `tests/test_eviction_policy.py`, `docs/memory-policy.md` | TTL policy with an importance-weighted override (AC-08) — a fact past its 30-day TTL is evicted unless its importance score is high enough to survive regardless of age. Rationale for TTL+importance over plain LRU is in the policy doc. | done |
+| `docs/context-engineering.md` | Write/select/compress/isolate mapped to actual code, not just described abstractly. | done |
+| `src/config.py` | Loads `GEMINI_API_KEY`/model settings from the environment (deferred from Phase 2, `plan.md` D-5 — nothing needed it until now). | done |
+| `src/context/summarization_middleware.py`, `tests/test_summarization_middleware.py`, `evidence/phase3_summarization_pending_verification.md` | NFR-08. Written against a real `ChatGoogleGenerativeAI` call — not a template — but **not yet run against the live API**. What's tested: the pure length-threshold check, and that it refuses to run (raises) without a real key rather than faking a result. Deliberately not tested with a mocked model response. | pending live verification |
 
-Still to build in this phase: wiring the agent to consume these tools via
-`langchain-mcp-adapters` with a committed transcript (AC-10), context
-quarantine (NFR-03), tiered memory + cross-session persistence + eviction
-policy (AC-06/07/08), and the summarization middleware (NFR-08, Gemini-backed
-but pending live verification per the note above).
+**A rigor fix worth noting:** the first version of the cross-session test
+used `subprocess.run(..., text=True)` without an explicit encoding, which
+defaults to `cp1252` on Windows — this crashed (as a background-thread
+warning, not a hard failure) when a subprocess's stderr contained unicode
+progress-bar characters from `sentence-transformers`. Fixed by passing
+`encoding="utf-8", errors="replace"` explicitly.
+
+**What's still open at the end of Phase 3:** the worker nodes in
+`src/graph/workers/` still use Phase 2's deterministic stub data rather than
+calling the MCP tools or Gemini — that upgrade (`plan.md` Section 1a) and the
+live verification of the summarization middleware both wait on a
+`GEMINI_API_KEY`, which will be supplied before Phase 4 per the agreed plan.
 
 ## Phase 4 — Agentic-RAG Tool & Reflection/Self-Healing Loop — NOT STARTED
 

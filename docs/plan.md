@@ -387,7 +387,7 @@ mcp_proj/
 | NFR-05 | 1 | `docs/business-case.md` (synthetic-data statement), seed `sample_claims/*.json` |
 | NFR-06 | 1 | `docs/single-vs-multi-agent.md` |
 | NFR-07 | 4 | `src/reflection/self_healing_loop.py` |
-| NFR-08 | 3 | `src/context/summarization_middleware.py` |
+| NFR-08 | 3 | `src/context/summarization_middleware.py` — implemented against a real Gemini call, **pending live verification** until `GEMINI_API_KEY` is supplied; see `evidence/phase3_summarization_pending_verification.md` |
 
 ### 5.3 Rubric Parameters (22 / 100)
 
