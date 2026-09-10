@@ -183,6 +183,19 @@ Branch: `feature/polish-reproducibility` (off `feature/rag-reflection`)
   configure (see Phase 2's "Delivers" note above). It will be added when
   Phase 3 introduces the Gemini API key and MCP server connection.
 
+- **D-6 (referral split into two graph nodes: `referral` and `clearance`).**
+  The first AC-03 implementation routed every claim through a single
+  `referral` node that decided SIU-vs-clear internally (an if/else in Python,
+  not a graph-level edge) — this under-delivered AC-03's own example ("refer
+  strong-indicator claims to the SIU; clear low-risk claims with a note") as
+  an actual conditional edge. Fixed by splitting `src/graph/workers/
+  referral.py` into `referral_node` (always drafts an SIU referral, only
+  reached when risk is HIGH) and `clearance_node` (always drafts a clearance
+  note, reached otherwise), with the supervisor's routing function making the
+  HIGH-vs-not branch explicit. `docs/acceptance-criteria.md`'s AC-03 row and
+  `evidence/phase2_orchestration_transcript.md` (which now shows both paths
+  side by side) are updated accordingly.
+
 No other deviations from the proposed 5-phase breakdown were needed — the
 reference document's scope maps cleanly onto it.
 
@@ -216,7 +229,7 @@ mcp_proj/
 │   │   │   ├── signal_collection.py       Phase 2
 │   │   │   ├── network_analysis.py        Phase 2
 │   │   │   ├── evidence_summary.py        Phase 2
-│   │   │   └── referral.py                Phase 2
+│   │   │   └── referral.py                Phase 2 — referral_node + clearance_node (two outcomes)
 │   │   ├── checkpoint.py                  Phase 2 — AC-05
 │   │   └── build_graph.py                 Phase 2
 │   ├── context/

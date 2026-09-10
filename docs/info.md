@@ -54,28 +54,33 @@ the ability to pause/resume an investigation.
 | `src/graph/workers/signal_collection.py` | Deterministic rule-based fraud-signal check (high claim value, repeat-entity wording, missing documentation) — a Phase 2 stand-in for the MCP `fraud_rules`/`claim_history` tools that land in Phase 3. |
 | `src/graph/workers/network_analysis.py` | A small embedded synthetic entity-link table (standing in for the MCP `entity_lookup` tool) that flags whether a claimant shares links with prior claims. |
 | `src/graph/workers/evidence_summary.py` | Combines the two workers above into a risk level (low/medium/high) and a plain-text summary. |
-| `src/graph/workers/referral.py` | Drafts the terminal decision: refer to SIU (high risk) or clear (low/medium risk). |
-| `src/graph/supervisor.py` | The supervisor hub node plus `route_from_supervisor` — the conditional-edge function that both dispatches to whichever worker hasn't run yet (AC-02) and skips network-analysis entirely when signal-collection found nothing worth linking (AC-03, a genuine state-driven branch, not just sequential dispatch). |
-| `src/graph/build_graph.py` | Wires the five nodes and edges into a compiled LangGraph app; a `run_claim()` helper re-validates the final state as a typed object. |
+| `src/graph/workers/referral.py` | Two node functions: `referral_node` always drafts an SIU referral (only ever reached for high-risk claims) and `clearance_node` always drafts a clearance note (reached otherwise) — two genuinely different graph destinations, not an if/else inside one node. |
+| `src/graph/supervisor.py` | The supervisor hub node plus `route_from_supervisor` — the conditional-edge function with three state-driven branches: (1) dispatch to whichever worker hasn't run yet (AC-02); (2) skip network-analysis when signal-collection found nothing worth linking; (3) route to `referral` when risk is HIGH, `clearance` otherwise — (2) and (3) are AC-03's two distinct conditional edges. |
+| `src/graph/build_graph.py` | Wires all six nodes (supervisor + 5 workers, including the split referral/clearance pair) and edges into a compiled LangGraph app; a `run_claim()` helper re-validates the final state as a typed object. |
 | `src/graph/checkpoint.py` | A SQLite-backed checkpointer (AC-05) that lets a paused investigation be resumed later — including from a brand-new process, not just an in-memory continuation. |
 | `docs/agent-pattern-rationale.md` | Why a supervisor-router loop was chosen over a static pipeline or a single ReAct agent, and how today's rule-based workers relate to the MCP/LLM-backed versions coming in Phase 3. |
-| `evidence/phase2_orchestration_transcript.md` | A real, captured run of the graph against `claim_001_strong_indicator.json`, showing every node visited and its structured JSON output, plus the outcome for all three sample claims. |
-| `tests/test_state.py`, `test_routing.py`, `test_structured_output.py`, `test_checkpoint_resume.py` | One test file per AC (01, 03, 04, 05 respectively — AC-02 is proven by the committed transcript above). All 19 tests pass. |
+| `evidence/phase2_orchestration_transcript.md` | Two full captured runs side by side: `claim_001` (strong-indicator, reaches `referral`, never touches `clearance`) and `claim_002` (low-risk, reaches `clearance`, never touches `referral` or `network_analysis`) — proving the two paths are genuinely mutually exclusive, plus the outcome for all three sample claims. |
+| `tests/test_state.py`, `test_routing.py`, `test_structured_output.py`, `test_checkpoint_resume.py` | One test file per AC (01, 03, 04, 05 respectively — AC-02 is proven by the committed transcript above). All 23 tests pass. |
 
-**A bug worth noting (fixed during Phase 2):** the first version of the
-network-analysis-skip branch caused an infinite loop — the graph kept
-re-selecting the same skip path because the skipped field was never written
-back to state, so the router's "is this field still empty" check never
-changed. Fixed by having `evidence_summary` commit the (empty) default back
-onto state when it skips. Caught by `test_full_graph_skips_network_analysis_
-for_a_signal_free_claim` before it reached a committed "done" state.
+**Two bugs worth noting (both fixed during Phase 2):**
+1. The first version of the network-analysis-skip branch caused an infinite
+   loop — the graph kept re-selecting the same skip path because the skipped
+   field was never written back to state. Fixed by having `evidence_summary`
+   commit the (empty) default back onto state when it skips.
+2. The first version of AC-03 routed every claim through one `referral` node
+   that decided SIU-vs-clear internally in Python — a real if/else, but not a
+   graph-level conditional edge, which under-delivered AC-03's own example
+   ("refer strong-indicator claims to the SIU; clear low-risk claims with a
+   note"). Caught on review; fixed by splitting into `referral_node` and
+   `clearance_node` with the supervisor's routing function making the branch
+   explicit (`plan.md` D-6).
 
-**Two small deviations from the original plan** (both recorded in `plan.md`
-Section 2 as D-5): the AC-03 routing logic lives inside `supervisor.py`
-rather than a separate `routing.py` file, since it's the same function that
-does the AC-02 dispatch; and `src/config.py` is deferred to Phase 3, since
-nothing in Phase 2 reads external configuration yet (the workers are
-deterministic stubs, no API key or MCP endpoint involved).
+**Small deviations from the original plan** (recorded in `plan.md` Section 2
+as D-5 and D-6): the AC-03 routing logic lives inside `supervisor.py` rather
+than a separate `routing.py` file, since it's the same function that does the
+AC-02 dispatch; `src/config.py` is deferred to Phase 3, since nothing in
+Phase 2 reads external configuration yet; and `referral.py` holds two node
+functions instead of one.
 
 **Separately — Python environment:** a virtual environment (`venv/`) was
 created at the repo root and populated from `requirements.txt` (LangGraph
