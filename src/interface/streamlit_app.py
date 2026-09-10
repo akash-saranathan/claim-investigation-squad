@@ -8,6 +8,14 @@ Run with: streamlit run src/interface/streamlit_app.py
 
 import json
 import pathlib
+import sys
+
+# `streamlit run` executes this file directly rather than via `python -m`,
+# so the repo root is not automatically on sys.path the way it is for the
+# CLI (`python -m src.interface.cli`). Add it explicitly so `from src...`
+# imports work regardless of the working directory streamlit was launched
+# from.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent))
 
 import streamlit as st
 
