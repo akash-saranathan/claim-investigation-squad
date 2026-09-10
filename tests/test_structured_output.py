@@ -19,7 +19,7 @@ from src.graph.state import (
 )
 from src.graph.workers.evidence_summary import evidence_summary_node
 from src.graph.workers.network_analysis import network_analysis_node
-from src.graph.workers.referral import referral_node
+from src.graph.workers.referral import clearance_node, referral_node
 from src.graph.workers.signal_collection import signal_collection_node
 
 
@@ -65,6 +65,17 @@ def test_referral_handoff_is_a_validated_object():
     )
     result = referral_node(state)
     assert isinstance(result["referral_decision"], ReferralDecision)
+    assert result["referral_decision"].action == ReferralAction.REFER_TO_SIU
+
+
+def test_clearance_handoff_is_a_validated_object():
+    state = ClaimInvestigationState(
+        claim=_claim(),
+        evidence_summary=EvidenceSummary(summary_text="x", risk_level=RiskLevel.LOW),
+    )
+    result = clearance_node(state)
+    assert isinstance(result["referral_decision"], ReferralDecision)
+    assert result["referral_decision"].action == ReferralAction.CLEAR
 
 
 def test_referral_decision_rejects_an_invalid_action():
