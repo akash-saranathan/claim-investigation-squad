@@ -210,12 +210,29 @@ of just `evidence_summary` after the prompt fix, and 1 standalone
 
 No bugs found during this phase's live verification (unlike Phase 3, which caught the `.env` loading bug and the evidence-summary prompt-ambiguity bug) — both AC-11 and AC-12 behaved correctly on the first live attempt.
 
-## Phase 5 — Reproducibility, Hygiene, Traceability Pass — NOT STARTED
+## Phase 5 — Reproducibility, Hygiene, Traceability Pass — DONE
 
-Will cover: the README quick-start, `.env.example`, the Streamlit secondary
-UI, and a final pass confirming every AC/NFR/rubric item genuinely has a
-committed artifact proving it. This entry will be filled in once that branch
-starts.
+**Branch:** `feature/polish-reproducibility` (off `feature/rag-reflection`)
+
+**Files created and what each covers:**
+
+| File | What it contains |
+|---|---|
+| `src/interface/cli.py` | The single documented reproducibility command — `python -m src.interface.cli` runs every sample claim end to end with zero setup beyond `pip install`, using the deterministic default graph (no API key needed). `--live` switches to the real Gemini-backed graph. |
+| `src/interface/streamlit_app.py` | Secondary UI (Good-to-Have) over the same graph — shows the routing path taken and lets you search long-term memory. Runs the graph exactly once per click (not twice), so `--live` mode never double-spends Gemini calls. Smoke-tested headless (`streamlit run ... --server.headless true`) — confirmed it starts and serves without a runtime error. |
+| `tests/test_cli.py` | Deterministic plumbing tests (argument handling, claim loading, directory iteration) — the graph itself is already covered by the Phase 2/3 suite, so this doesn't re-test that. 3 tests. |
+| `README.md` | Full quick-start, the `--live` path, the Streamlit command, test-suite instructions, and an architecture summary linking to every design-rationale doc. |
+| `evidence/phase5_full_run_log.json` | All 3 sample claims run through the deterministic default graph via the documented single command — 0 Gemini calls, since this is literally what that command produces and the live-mode equivalent is already committed elsewhere (Phase 3/4 evidence). |
+
+**AC-traceability pass — done programmatically, not just by eye:** every
+evidence/test file referenced in `docs/acceptance-criteria.md` was checked
+to (1) actually exist and (2) literally contain its own AC-NN string. All
+12 ACs passed. The same check on the 8 NFRs found two real gaps —
+`docs/business-case.md` didn't literally say "NFR-05" and
+`docs/single-vs-multi-agent.md` didn't literally say "NFR-06" — both fixed
+with an explicit identifier reference.
+
+No live Gemini calls were spent in this phase.
 
 ---
 

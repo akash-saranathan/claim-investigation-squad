@@ -130,7 +130,7 @@ Branch: `feature/rag-reflection` (off `feature/mcp-context-memory`)
 - Rubric — Patterns & Multi-Agent, remainder: Reflection/self-healing (5).
   Agentic RAG & Reproducibility, partial: Agentic-RAG tool (4).
 
-### Phase 5 — Reproducibility, Hygiene, AC-Traceability Pass, Good-to-Haves
+### Phase 5 — Reproducibility, Hygiene, AC-Traceability Pass, Good-to-Haves — DONE
 Branch: `feature/polish-reproducibility` (off `feature/rag-reflection`)
 
 **Delivers**
@@ -160,6 +160,29 @@ Branch: `feature/polish-reproducibility` (off `feature/rag-reflection`)
 - NFR-01 (no secrets, `.env.example`), NFR-02 (single-command run, sample inputs,
   README quick-start).
 - Rubric — Agentic RAG & Reproducibility, remainder: Reproducibility/secrets (4).
+
+**AC-traceability pass results:** every one of the 12 ACs verified to
+literally carry its own AC-NN identifier in its primary test/evidence file
+(checked programmatically, not just assumed) — all 12 passed. The same
+check on the 8 NFRs found two real gaps: `docs/business-case.md` never
+literally said "NFR-05" and `docs/single-vs-multi-agent.md` never literally
+said "NFR-06", despite both documents substantively satisfying those
+requirements. Both fixed with an explicit identifier reference rather than
+left implicit. `evidence/phase5_full_run_log.json` was generated from the
+deterministic default graph (0 Gemini calls) since that's what the
+documented single command (`python -m src.interface.cli`) actually
+produces — the live-mode equivalent is already committed at
+`evidence/phase3_gemini_live_verification.md` and the Phase 4 evidence
+files, so this wasn't re-run live to avoid spending calls on a duplicate
+demonstration.
+
+**Good-to-haves actually delivered** (not required, but landed as a side
+effect of earlier decisions): the Streamlit secondary UI (committed
+`src/interface/streamlit_app.py`, smoke-tested headless). Not attempted:
+single-vs-multi comparison run, second MCP server/A2A demo,
+importance-weighted semantic memory beyond what AC-08 already covers,
+link-analysis UI — these remain optional Distinction-differentiators per
+`docs/ref_doc.md` Section 8.2, not required for the 100 base marks.
 
 ---
 
