@@ -121,17 +121,21 @@ Branch: `feature/polish-reproducibility` (off `feature/rag-reflection`)
 - `.env.example`: all required env vars (Gemini API key, model name, DB/index
   paths) with no real secrets; `.gitignore` covers `.env`, local SQLite/Chroma
   data.
-- `src/interface/cli.py` (or Streamlit/Gradio entry point) formalized as the
-  single-command driver referenced by the README.
+- `src/interface/cli.py` formalized as the single-command driver referenced by
+  the README — the primary, mandatory reproducibility path (NFR-02).
+- `src/interface/streamlit_app.py`: a secondary UI over the same graph showing
+  routing decisions and memory state. This is a confirmed build (not optional),
+  targeting the "lightweight UI showing the graph's routing decisions and
+  memory state" Good-to-Have (Section 8.2) — it does not replace the CLI, which
+  must keep working standalone.
 - AC-traceability pass: every AC-NN and NFR-NN cross-checked against a committed
   test or evidence artifact (Section 5 of this plan is the working checklist);
   `docs/acceptance-criteria.md` updated with the final artifact references.
 - `evidence/phase5_full_run_log.json`: a full end-to-end run log of the final
   system.
-- Good-to-have selection (time-permitting, does not block Pass/Merit):
+- Remaining good-to-haves, time-permitting (do not block Pass/Merit):
   single-vs-multi comparison run, second MCP server or A2A demo,
-  importance-weighted semantic memory, link-analysis across prior claims,
-  lightweight routing/memory UI.
+  importance-weighted semantic memory, link-analysis across prior claims.
 
 **Satisfies**
 - No new ACs (closes out traceability for all twelve).
@@ -217,7 +221,8 @@ mcp_proj/
 │   ├── reflection/
 │   │   └── self_healing_loop.py           Phase 4 — AC-12, NFR-07
 │   └── interface/
-│       └── cli.py                         Phase 2 (minimal), formalized Phase 5
+│       ├── cli.py                         Phase 2 (minimal), formalized Phase 5 — primary, mandatory (NFR-02)
+│       └── streamlit_app.py               Phase 5 — secondary UI on the same graph (Good-to-Have, Section 8.2)
 ├── mcp_server/
 │   ├── server.py                          Phase 3 — AC-09
 │   ├── tools/
