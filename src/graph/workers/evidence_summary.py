@@ -1,9 +1,15 @@
 """Evidence-summary worker.
 
-Combines the signal-collection and network-analysis results into a single
-risk assessment and narrative summary. Runs after both prior workers have
-populated their fields on the state (enforced by supervisor dispatch order).
+`evidence_summary_node` (default, deterministic graph) combines the two
+prior workers' results with a fixed rule (both signals+links -> high, one of
+either -> medium, neither -> low) and templated text.
+
+`evidence_summary_node_live` is the Phase 3 Gemini upgrade (docs/plan.md
+Section 1a): Gemini writes the summary text and assesses risk_level itself —
+genuine reasoning, not a template. Used only by `build_graph(live=True)`.
 """
+
+from langchain_core.messages import HumanMessage, SystemMessage
 
 from src.graph.state import (
     ClaimInvestigationState,
@@ -12,6 +18,7 @@ from src.graph.state import (
     RiskLevel,
     SignalCollectionResult,
 )
+from src.llm import get_llm
 
 
 def summarize_evidence(
@@ -52,4 +59,36 @@ def evidence_summary_node(state: ClaimInvestigationState) -> dict:
         network_result = NetworkAnalysisResult()
         update["network_result"] = network_result
     update["evidence_summary"] = summarize_evidence(state.signal_result, network_result)
+    return update
+
+
+_LIVE_SYSTEM_PROMPT = (
+    "You are the evidence-summary step of a fraud investigation copilot. "
+    "Given the signal-collection and network-analysis results for a claim, "
+    "write a concise natural-language summary of the evidence and assess "
+    "the overall risk level. A claim with both fraud signals AND "
+    "shared-entity links should be high risk; a claim with only one of "
+    "those present should be medium; a claim with neither should be low. "
+    "Ground the summary only in the data given — do not invent findings."
+)
+
+
+def evidence_summary_node_live(state: ClaimInvestigationState) -> dict:
+    assert state.signal_result is not None, "signal_result must be set before evidence_summary runs"
+    update: dict = {}
+    network_result = state.network_result
+    if network_result is None:
+        network_result = NetworkAnalysisResult()
+        update["network_result"] = network_result
+
+    user_content = (
+        f"signal_collection result: {state.signal_result.model_dump_json()}\n"
+        f"network_analysis result: {network_result.model_dump_json()}"
+    )
+
+    llm = get_llm().with_structured_output(EvidenceSummary)
+    result = llm.invoke(
+        [SystemMessage(content=_LIVE_SYSTEM_PROMPT), HumanMessage(content=user_content)]
+    )
+    update["evidence_summary"] = result
     return update

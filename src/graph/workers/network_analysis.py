@@ -1,12 +1,22 @@
 """Network-analysis worker.
 
-Phase 2 stand-in for the MCP `entity_lookup` tool (Phase 3, AC-09/AC-10) — a
-small embedded synthetic entity-link table, so the graph topology can be
-built and tested without a live MCP server. Replaced by a real MCP tool call
-in Phase 3.
+`network_analysis_node` (default, deterministic graph) is a small embedded
+synthetic entity-link table, so the graph topology and every existing test
+can run without a live MCP server or an LLM call.
+
+`network_analysis_node_live` is the Phase 3 Gemini upgrade (docs/plan.md
+Section 1a): calls the MCP server's `entity_lookup` tool for real and asks
+Gemini to interpret the result. Used only by `build_graph(live=True)`.
 """
 
+import asyncio
+import json
+
+from langchain_core.messages import HumanMessage, SystemMessage
+
 from src.graph.state import ClaimInvestigationState, FlaggedClaim, NetworkAnalysisResult
+from src.llm import get_llm
+from src.mcp_client import get_mcp_tools
 
 # Synthetic entity-link table, mirroring sample_claims/claim_001_strong_indicator.json.
 _KNOWN_ENTITY_LINKS: dict[str, NetworkAnalysisResult] = {
@@ -26,3 +36,35 @@ def analyze_network(claim: FlaggedClaim) -> NetworkAnalysisResult:
 
 def network_analysis_node(state: ClaimInvestigationState) -> dict:
     return {"network_result": analyze_network(state.claim)}
+
+
+_LIVE_SYSTEM_PROMPT = (
+    "You are the network-analysis step of a fraud investigation copilot. "
+    "Given the entity_lookup MCP tool's result for this claimant, report "
+    "which linked entities and shared prior claims it contains. Only report "
+    "what the tool result actually contains — do not invent entities or "
+    "claims."
+)
+
+
+async def _fetch_entity_lookup(claimant_id: str) -> dict:
+    tools = await get_mcp_tools()
+    entity_lookup = next(t for t in tools if t.name == "entity_lookup")
+    result = await entity_lookup.ainvoke({"claimant_id": claimant_id})
+    return json.loads(result[0]["text"])
+
+
+def network_analysis_node_live(state: ClaimInvestigationState) -> dict:
+    claim = state.claim
+    tool_result = asyncio.run(_fetch_entity_lookup(claim.claimant_id))
+
+    user_content = (
+        f"entity_lookup tool result for claimant {claim.claimant_id}: "
+        f"{json.dumps(tool_result)}"
+    )
+
+    llm = get_llm().with_structured_output(NetworkAnalysisResult)
+    result = llm.invoke(
+        [SystemMessage(content=_LIVE_SYSTEM_PROMPT), HumanMessage(content=user_content)]
+    )
+    return {"network_result": result}
