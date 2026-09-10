@@ -9,6 +9,7 @@ __pycache__/
 *.sqlite
 *.sqlite3
 chroma_db/
+chroma_rag_db/
 .chroma/
 faiss_index/
 

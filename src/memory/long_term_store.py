@@ -29,7 +29,7 @@ COLLECTION_NAME = "claim_investigation_memory"
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
 
 
-class _LocalEmbeddingFunction(EmbeddingFunction):
+class LocalEmbeddingFunction(EmbeddingFunction):
     """Chroma embedding function backed by a locally-cached SentenceTransformer.
 
     Loaded once per process with `local_files_only=True` — never attempts a
@@ -54,7 +54,7 @@ def open_store(db_path: str = DEFAULT_DB_PATH):
     at `db_path`. A fresh call with the same `db_path` — including from a
     new process — reconnects to the same on-disk data."""
     client = chromadb.PersistentClient(path=db_path)
-    return client.get_or_create_collection(COLLECTION_NAME, embedding_function=_LocalEmbeddingFunction())
+    return client.get_or_create_collection(COLLECTION_NAME, embedding_function=LocalEmbeddingFunction())
 
 
 def write_fact(
