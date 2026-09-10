@@ -234,6 +234,55 @@ with an explicit identifier reference.
 
 No live Gemini calls were spent in this phase.
 
+**A real gap found and fixed after Phase 5 was first closed:** the
+Streamlit UI's "Memory state" sidebar always showed 0 facts. Root cause —
+`write_fact()` (`src/memory/long_term_store.py`) was fully built and
+tested in isolation (write a fact, recall it, persist across sessions,
+evict it), but nothing in the actual claim-processing pipeline ever called
+it. Investigating a claim never told the system to remember anything about
+it. The memory *system* satisfied AC-06/07/08 on paper, but the *pipeline*
+never exercised it for real.
+
+Fixed by wiring a `_record_outcome()` call into all four decision nodes
+(`referral_node`, `clearance_node`, and their `_live` variants,
+`src/graph/workers/referral.py`) — each writes a short fact ("claim X
+(entity Y): <decision>, risk=<level>. <rationale>") to long-term memory
+right after the final decision is made. Two supporting fixes were needed
+alongside this:
+- `write_fact()` gained an optional `fact_id` parameter using `upsert`
+  instead of `add` when given — the graph passes a deterministic
+  `outcome-{claim_id}` id, so re-investigating the same claim updates its
+  memory entry instead of accumulating duplicates (confirmed empirically:
+  Chroma's `add()` silently no-ops on a duplicate id rather than erroring
+  or overwriting, which would have meant the *first* run of any claim
+  permanently froze what memory remembered about it).
+- `open_store()`'s embedding function is now cached at module level
+  (`_get_embedding_function()`) — without this, every claim investigation
+  would reload the Sentence-Transformer model from disk (~5s) just to write
+  one fact, since referral/clearance now call `open_store()` on every run.
+
+Verified end-to-end (not just re-reading this description): cleared the
+local `chroma_db/` store via Chroma's own delete API (filesystem delete hit
+a Windows file lock; the API worked fine), ran `claim_001` through the
+exact code path `streamlit_app.py` uses (`app.stream()`, not `run_claim()`,
+to prove the fix isn't specific to one call site), confirmed the fact count
+went 0 → 1, and confirmed the sidebar's "Search memory" box would return it
+(queried the entity id directly, got the correct fact back). A new test,
+`test_investigating_a_claim_through_the_graph_writes_a_memory_fact` in
+`tests/test_memory_recall.py`, runs a claim through `build_graph()` +
+`run_claim()` (not calling `write_fact()` directly) and asserts a real
+entry lands in the actual default store — this is what the original AC-06
+tests didn't cover, since they only proved the memory *functions* worked,
+never that the *pipeline* called them.
+
+**Side effect worth knowing:** the full test suite is now slower (each
+`pytest` run since most tests touch `referral_node`/`clearance_node`
+somewhere, and each of those now performs a real Chroma write against the
+same local `chroma_db/` directory the app uses — first call in a test run
+pays the ~5s embedding-model-load cost, cached for the rest of that run).
+This is a deliberate trade-off for keeping the pipeline's real behavior
+under test, not an accident.
+
 ---
 
 ## Branch/commit model, in one paragraph
