@@ -1,0 +1,17 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.2, pytest-9.1.1, pluggy-1.6.0 -- D:\mcp_proj\venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\mcp_proj
+configfile: pyproject.toml
+plugins: anyio-4.15.1, langsmith-0.12.4
+collecting ... collected 1 item
+
+tests/test_cross_session_persistence.py::test_a_new_process_recalls_a_fact_written_by_a_prior_session --- session 1 (write) stdout ---
+WRITE_OK
+
+--- session 2 (read, new process) stdout ---
+READ_RESULT_JSON:[{"id": "ef9e3b5c-5129-45d6-a1f6-13ce6a523d73", "text": "claimant ENT-SYN-4471 was linked to repair shop SHOP-SYN-19 on a prior claim", "metadata": {"session_id": "session-1", "written_at": 1789009633.654249, "importance": 0.9}, "distance": 0.3221004605293274}]
+
+PASSED
+
+============================= 1 passed in 34.29s ==============================
