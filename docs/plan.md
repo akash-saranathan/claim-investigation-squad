@@ -183,9 +183,10 @@ mcp_proj/
 ├── .env.example                           Phase 5
 ├── .gitignore                             main's first commit (seed), extended per phase
 ├── requirements.txt                       Phase 1 (seed), extended per phase
-├── plan.md                                this file
 ├── docs/
 │   ├── ref_doc.md                         existing — untouched
+│   ├── plan.md                            this file
+│   ├── info.md                            plain-language phase-by-phase walkthrough
 │   ├── business-case.md                   Phase 1
 │   ├── acceptance-criteria.md             Phase 1 (seed), finalized Phase 5
 │   ├── single-vs-multi-agent.md           Phase 1
