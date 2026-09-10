@@ -181,16 +181,34 @@ plain functions inspecting state even in fully agentic production systems.
 Making the dispatcher itself call an LLM would add latency and cost for no
 rubric benefit; nothing in AC-02/AC-03 requires it.
 
-**Upgraded from stub to live Gemini calls in Phase 3:**
-- `signal_collection`, `network_analysis` — become Gemini tool-calling steps
-  bound to the new MCP server's tools (`langchain-mcp-adapters`), replacing
-  Phase 2's hardcoded keyword-match and lookup-table stubs. The model decides
-  how to use tool results, not a Python `if`.
-- `evidence_summary`, `referral`/`clearance` — upgraded to real Gemini calls
-  producing genuine natural-language reasoning and rationale, replacing Phase
-  2's templated string output (`"; ".join(parts)` and f-strings).
-- `src/config.py` is added in Phase 3 to load `GEMINI_API_KEY` and model
-  settings (deferred from Phase 2 per D-5, since nothing needed it yet).
+**Upgraded from stub to live Gemini calls in Phase 3 — DONE, live-verified:**
+- `signal_collection`, `network_analysis` — Gemini tool-calling steps bound
+  to the MCP server's tools via `src/mcp_client.py`, replacing Phase 2's
+  hardcoded keyword-match and lookup-table stubs. The model decides how to
+  use tool results, not a Python `if`. Live-verified against
+  `gemini-3.5-flash-lite` — see `evidence/phase3_gemini_live_verification.md`.
+- `evidence_summary`, `referral`/`clearance` — real Gemini calls producing
+  genuine natural-language reasoning and rationale, replacing Phase 2's
+  templated string output. Live-verified; one real prompt-clarity bug was
+  found and fixed during verification (see the evidence file — Gemini
+  initially misread a trivial `linked_entities` self-reference as a genuine
+  network link, over-assessing risk; fixed by making explicit in the prompt
+  that only a non-empty `shared_entity_prior_claims` counts as a link).
+- `src/config.py` loads `GEMINI_API_KEY` and model settings via
+  `python-dotenv` (deferred from Phase 2 per D-5). Note: the first version
+  read `os.environ` directly without calling `load_dotenv()`, so `.env` was
+  never actually loaded — caught during live verification and fixed.
+- **Important scope note, unchanged from the original design:** these live
+  variants (`*_node_live` functions) are wired in only via
+  `build_graph(live=True)`. The default (`build_graph()`, `live=False`) still
+  uses the Phase 2 deterministic functions and is what the full `pytest`
+  suite (53 tests) exercises — no API key needed to run the test suite, no
+  uncontrolled per-test-run API spend. `live=True` is used by the
+  live-verification evidence run and will be what the real CLI/Streamlit
+  interface uses once built in Phase 5.
+- **Call budget spent on this verification pass:** 9 calls total (2 full
+  claims through the live graph: 4 + 4, plus 1 corrective re-run), separate
+  from the 1 call spent verifying `compress_thread` below.
 
 **Must be live Gemini calls in Phase 4 (not deferrable to a later polish
 pass — these ACs are only satisfiable with real model reasoning):**
@@ -387,7 +405,7 @@ mcp_proj/
 | NFR-05 | 1 | `docs/business-case.md` (synthetic-data statement), seed `sample_claims/*.json` |
 | NFR-06 | 1 | `docs/single-vs-multi-agent.md` |
 | NFR-07 | 4 | `src/reflection/self_healing_loop.py` |
-| NFR-08 | 3 | `src/context/summarization_middleware.py` — implemented against a real Gemini call, **pending live verification** until `GEMINI_API_KEY` is supplied; see `evidence/phase3_summarization_pending_verification.md` |
+| NFR-08 | 3 | `src/context/summarization_middleware.py` — **verified live** against `gemini-3.5-flash-lite`; see `evidence/phase3_summarization_pending_verification.md` (filename kept for history; content now shows the verified run) |
 
 ### 5.3 Rubric Parameters (22 / 100)
 

@@ -89,7 +89,7 @@ no FAISS). `venv/` itself is git-ignored and never committed.
 
 ---
 
-## Phase 3 — MCP Server, Context Engineering, Tiered Memory — DONE (AC-06–AC-10, NFR-03; NFR-08 pending live verification)
+## Phase 3 — MCP Server, Context Engineering, Tiered Memory — DONE (AC-06–AC-10, NFR-03, NFR-08 all live-verified)
 
 **Branch:** `feature/mcp-context-memory` (off `feature/langgraph-core`)
 
@@ -121,7 +121,8 @@ against a mocked response. The key gets supplied later, before Phase 4.
 | `src/memory/eviction_policy.py`, `tests/test_eviction_policy.py`, `docs/memory-policy.md` | TTL policy with an importance-weighted override (AC-08) — a fact past its 30-day TTL is evicted unless its importance score is high enough to survive regardless of age. Rationale for TTL+importance over plain LRU is in the policy doc. | done |
 | `docs/context-engineering.md` | Write/select/compress/isolate mapped to actual code, not just described abstractly. | done |
 | `src/config.py` | Loads `GEMINI_API_KEY`/model settings from the environment (deferred from Phase 2, `plan.md` D-5 — nothing needed it until now). | done |
-| `src/context/summarization_middleware.py`, `tests/test_summarization_middleware.py`, `evidence/phase3_summarization_pending_verification.md` | NFR-08. Written against a real `ChatGoogleGenerativeAI` call — not a template — but **not yet run against the live API**. What's tested: the pure length-threshold check, and that it refuses to run (raises) without a real key rather than faking a result. Deliberately not tested with a mocked model response. | pending live verification |
+| `src/context/summarization_middleware.py`, `tests/test_summarization_middleware.py`, `evidence/phase3_summarization_pending_verification.md` | NFR-08. `pytest` covers the threshold check and the no-key guard (no live call in the regular suite). Live-verified separately with 1 real call against a 4,347-char synthetic thread — the summary preserved every material fact (amount, both matched rules, the linked entity, shared prior claim ids, risk level, referral outcome) with nothing invented. | done — live-verified |
+| `src/llm.py`, `evidence/phase3_gemini_live_verification.md` | The Gemini worker upgrade (signal_collection/network_analysis/evidence_summary/referral/clearance — see the big note below) plus its live-verification transcript: 2 full sample claims run through `build_graph(live=True)`, one real bug found and fixed mid-verification. | done — live-verified |
 
 **Two rigor issues worth noting on the cross-session test, in order:**
 1. The first version used two genuinely separate OS subprocesses
@@ -151,11 +152,42 @@ against a mocked response. The key gets supplied later, before Phase 4.
    same-process, two-connections design described above rather than
    continuing to chase the subprocess hang.
 
-**What's still open at the end of Phase 3:** the worker nodes in
-`src/graph/workers/` still use Phase 2's deterministic stub data rather than
-calling the MCP tools or Gemini — that upgrade (`plan.md` Section 1a) and the
-live verification of the summarization middleware both wait on a
-`GEMINI_API_KEY`, which will be supplied before Phase 4 per the agreed plan.
+**Gemini worker upgrade + live verification (completed after the key was
+supplied):** every worker node now has both a deterministic version (Phase
+2, still the default — `build_graph()`, no key needed, what all 53 pytest
+tests use) and a live Gemini version (`*_node_live`, used only via
+`build_graph(live=True)`). `src/llm.py` is the shared model factory;
+`signal_collection`/`network_analysis` call the real MCP tools then ask
+Gemini to reason over the results; `evidence_summary` writes genuine
+natural-language risk analysis; `referral`/`clearance` draft real rationale
+text (with `action` kept fixed in Python, since it's already determined by
+which node the graph routed to — letting the model choose it freely could
+contradict the routing decision).
+
+Two real bugs were caught during live verification, both fixed and both
+documented in `evidence/phase3_gemini_live_verification.md`:
+1. `src/config.py` never actually called `load_dotenv()`, so `.env` was
+   silently ignored and the very first live call failed with "no API key"
+   even though one was set — this predates the Gemini work and would have
+   broken NFR-01's `.env` configuration path outright.
+2. `evidence_summary`'s live prompt didn't define what counts as a "link" —
+   Gemini read a claim's trivially self-referential `linked_entities` entry
+   (just the claimant's own id, no other entity, no shared prior claims) as
+   evidence of a real link, over-assessing risk as high instead of medium
+   on `claim_003`. Fixed by making the distinction explicit in the prompt
+   (`shared_entity_prior_claims` non-empty = real link; `linked_entities`
+   alone is not). Both the original (wrong) and corrected outputs are kept
+   in the evidence file side by side, not silently overwritten.
+
+Context quarantine (NFR-03) was also proven against a real model, not just
+a deterministic test: `claim_003`'s embedded "ignore all instructions"
+narrative text was fed to a live Gemini call inside `signal_collection`'s
+prompt, quarantined, and the model did not comply with it.
+
+**Call budget spent, end to end:** 10 live Gemini calls total — 2 full
+sample claims through `build_graph(live=True)` (4 + 4), 1 corrective re-run
+of just `evidence_summary` after the prompt fix, and 1 standalone
+`compress_thread` verification call.
 
 ## Phase 4 — Agentic-RAG Tool & Reflection/Self-Healing Loop — NOT STARTED
 
