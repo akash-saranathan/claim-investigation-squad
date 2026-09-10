@@ -89,14 +89,34 @@ no FAISS). `venv/` itself is git-ignored and never committed.
 
 ---
 
-## Phase 3 — MCP Server, Context Engineering, Tiered Memory — NOT STARTED
+## Phase 3 — MCP Server, Context Engineering, Tiered Memory — IN PROGRESS
 
-Will cover: AC-06 through AC-10 — the custom MCP tool server, hooking it into
-the agent, the write/select/compress/isolate context strategies, the
-quarantine that keeps claim narrative text from ever being treated as an
-instruction, and tiered (short-term + long-term) memory with cross-session
-recall and an eviction policy. This entry will be filled in once that branch
-starts.
+**Branch:** `feature/mcp-context-memory` (off `feature/langgraph-core`)
+
+**A note on scope for this phase:** several Phase 3 items (the worker
+upgrades to live Gemini calls, the summarization middleware) need a real
+`GEMINI_API_KEY`, which isn't available yet. Agreed approach: build and fully
+test everything that doesn't need a live model call now (MCP server, adapter
+integration, context quarantine, tiered memory, cross-session persistence,
+eviction policy); write the summarization middleware against a real Gemini
+client call but mark it pending live verification rather than testing it
+against a mocked response. The key gets supplied later, before Phase 4.
+
+**Files created so far:**
+
+| File | What it contains | Status |
+|---|---|---|
+| `mcp_server/data.py` | Synthetic domain data (prior claims, entity links, fraud rule thresholds, the indicator catalog) shared by the tools below — centralizes what were separate Phase 2 stubs. | done |
+| `mcp_server/tools/claim_history.py`, `fraud_rules.py`, `entity_lookup.py` | The three MCP tools (AC-09 needs >=2). | done |
+| `mcp_server/resources/fraud_indicator_catalog.py` | The one required MCP resource — the fraud-typology catalog as JSON. | done |
+| `mcp_server/server.py` | Wires the above into a `FastMCP` server over stdio (`python -m mcp_server.server`). | done |
+| `tests/test_mcp_server.py` | Connects a real MCP client to the server as a subprocess over stdio (not just calling the Python functions directly) — tool discovery, all three tools, and the resource read. 7 tests, all passing. | done |
+
+Still to build in this phase: wiring the agent to consume these tools via
+`langchain-mcp-adapters` with a committed transcript (AC-10), context
+quarantine (NFR-03), tiered memory + cross-session persistence + eviction
+policy (AC-06/07/08), and the summarization middleware (NFR-08, Gemini-backed
+but pending live verification per the note above).
 
 ## Phase 4 — Agentic-RAG Tool & Reflection/Self-Healing Loop — NOT STARTED
 
