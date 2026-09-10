@@ -30,6 +30,7 @@ investigator reopens a case.
 | Network-analysis worker (system) | Checks for shared entities/links across prior claims. |
 | Evidence-summary worker (system) | Summarizes collected signals and links into a case narrative. |
 | Referral worker (system) | Drafts the referral (SIU) or clearance recommendation. |
+| Special Investigation Unit (SIU) | Receives referred claims for further human investigation; outside this project's scope beyond being the referral destination. |
 
 ## 3. Scope
 
@@ -54,9 +55,12 @@ real person, production deployment, authentication, and front-end polish — see
 - A fact established in one session (e.g. "claimant flagged for prior
   overlapping claim") is recalled correctly in a later session without being
   re-derived (AC-06, AC-07).
-- The agent invokes the MCP tool server and the agentic-RAG lookup only when
-  the claim under review calls for it, not on every claim unconditionally
-  (AC-10, AC-11) — i.e., retrieval and tool calls are decided in-loop, not
-  fixed pipeline steps.
+- The agent invokes the agentic-RAG fraud-typology lookup only when the claim
+  under review calls for it, not unconditionally on every claim (AC-11) — i.e.,
+  retrieval is decided in-loop, not a fixed pipeline step.
+- The signal-collection worker invokes the MCP server's tools as a normal part
+  of every claim investigation, with at least one such invocation captured in
+  a committed transcript (AC-09, AC-10) — unlike the RAG lookup, MCP tool use
+  is not expected to be conditional.
 - Every Acceptance Criterion (AC-01–AC-12) has at least one committed test or
   evidence artifact referencing its identifier (AC-Traceability Rule).
