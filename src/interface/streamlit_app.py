@@ -1,0 +1,85 @@
+"""Streamlit secondary UI (Section 8.2 Good-to-Have): shows the graph's
+routing decisions and memory state. The CLI (`src/interface/cli.py`)
+remains the primary, mandatory reproducibility path (NFR-02) — this is a
+secondary, optional interface over the same graph, not a replacement.
+
+Run with: streamlit run src/interface/streamlit_app.py
+"""
+
+import json
+import pathlib
+
+import streamlit as st
+
+from src.graph.build_graph import build_graph
+from src.graph.state import ClaimInvestigationState, ClaimNarrative, FlaggedClaim
+from src.memory.long_term_store import open_store, recall
+
+st.set_page_config(page_title="Fraud Investigation Copilot", layout="wide")
+st.title("Fraud Investigation Copilot")
+st.caption("Secondary UI over the same graph the CLI drives — routing decisions and memory state.")
+
+sample_dir = pathlib.Path("sample_claims")
+claim_files = sorted(sample_dir.glob("*.json"))
+selected = st.sidebar.selectbox("Sample claim", claim_files, format_func=lambda p: p.name)
+live = st.sidebar.checkbox("Use live Gemini reasoning (requires GEMINI_API_KEY)", value=False)
+
+if st.sidebar.button("Run investigation"):
+    raw = json.loads(selected.read_text(encoding="utf-8"))
+    claim = FlaggedClaim(
+        claim_id=raw["claim_id"],
+        policy_number=raw["policy_number"],
+        claimant_id=raw["claimant_id"],
+        claim_type=raw["claim_type"],
+        claimed_amount=raw["claimed_amount"],
+        incident_date=raw["incident_date"],
+        narrative=ClaimNarrative(text=raw["incident_narrative"]),
+        flagged_reason=raw["flagged_reason"],
+    )
+
+    app = build_graph(live=live)
+
+    # Single graph run via stream(): the routing path AND the final state
+    # are both derived from this one pass, so `--live` never runs the graph
+    # (and spends Gemini calls) twice.
+    nodes_visited: list[str] = []
+    accumulated: dict = {"claim": claim.model_dump(mode="json")}
+    for update in app.stream(ClaimInvestigationState(claim=claim), stream_mode="updates"):
+        node_name, payload = next(iter(update.items()))
+        nodes_visited.append(node_name)
+        if payload:
+            for key, value in payload.items():
+                accumulated[key] = value.model_dump(mode="json") if hasattr(value, "model_dump") else value
+
+    result = ClaimInvestigationState.model_validate(accumulated)
+
+    st.subheader("Routing path")
+    st.write(" -> ".join(nodes_visited))
+
+    col1, col2 = st.columns(2)
+    with col1:
+        st.subheader("Signal collection")
+        st.json(result.signal_result.model_dump() if result.signal_result else {})
+        st.subheader("Network analysis")
+        st.json(result.network_result.model_dump() if result.network_result else {})
+    with col2:
+        st.subheader("Evidence summary")
+        st.json(result.evidence_summary.model_dump() if result.evidence_summary else {})
+        st.subheader("Referral decision")
+        st.json(result.referral_decision.model_dump() if result.referral_decision else {})
+
+    outcome = result.referral_decision.action.value
+    color = "red" if outcome == "refer_to_siu" else "green"
+    st.markdown(f"### Outcome: :{color}[{outcome}]  (risk: {result.evidence_summary.risk_level.value})")
+
+st.sidebar.divider()
+st.sidebar.subheader("Memory state")
+try:
+    collection = open_store()
+    st.sidebar.write(f"{collection.count()} facts in long-term memory")
+    query = st.sidebar.text_input("Search memory")
+    if query:
+        for fact in recall(collection, query, top_k=3):
+            st.sidebar.write(f"- {fact['text'][:100]}...")
+except Exception as exc:  # pragma: no cover - UI-only degradation path
+    st.sidebar.caption(f"Memory store not available yet: {exc}")
