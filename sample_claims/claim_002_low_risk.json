@@ -1,0 +1,14 @@
+{
+  "claim_id": "CLM-SYN-0002",
+  "synthetic": true,
+  "policy_number": "POL-SYN-40125",
+  "claimant_name": "David Okonkwo",
+  "claimant_id": "ENT-SYN-5502",
+  "incident_date": "2026-07-02",
+  "claim_type": "property_water_damage",
+  "claimed_amount": 2100.00,
+  "incident_narrative": "A burst pipe under the kitchen sink caused water damage to the cabinet flooring. Plumber invoice attached.",
+  "flagged_reason": "routine automated review of claims above 2000 threshold; no prior claim history on this policy",
+  "prior_claims_same_entity": [],
+  "linked_entities": ["ENT-SYN-5502"]
+}
