@@ -39,8 +39,9 @@ flagged claim at a time, backed by a custom MCP tool server, engineered
 context, tiered memory, and an agentic-RAG fraud-typology lookup — as detailed
 in `docs/ref_doc.md` Sections 6.1–6.2. No real claimant, entity, or claim data
 is used anywhere in this project (Synthetic-Data Rule, `docs/ref_doc.md`
-Section 3.4); all `sample_claims/` fixtures are generated for this project and
-contain no PII belonging to a real person.
+Section 3.4; NFR-05); all `sample_claims/` fixtures are generated for this
+project and contain no PII belonging to a real person, and no PII is ever
+written to logs or evidence artifacts in plaintext.
 
 Out of scope: real SIU-system connectivity, any adverse action taken against a
 real person, production deployment, authentication, and front-end polish — see

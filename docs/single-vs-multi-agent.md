@@ -1,5 +1,9 @@
 # Single-vs-Multi-Agent Decision & Framework Choice
 
+This document is the committed rationale required by NFR-06 (the
+single-vs-multi-agent decision and framework choice must be documented with
+rationale).
+
 ## 1. Decision: multi-agent, supervisor-routed
 
 A flagged claim investigation splits into subtasks that draw on different
