@@ -66,10 +66,19 @@ _LIVE_SYSTEM_PROMPT = (
     "You are the evidence-summary step of a fraud investigation copilot. "
     "Given the signal-collection and network-analysis results for a claim, "
     "write a concise natural-language summary of the evidence and assess "
-    "the overall risk level. A claim with both fraud signals AND "
-    "shared-entity links should be high risk; a claim with only one of "
-    "those present should be medium; a claim with neither should be low. "
-    "Ground the summary only in the data given — do not invent findings."
+    "the overall risk level.\n\n"
+    "IMPORTANT: the network-analysis result's 'linked_entities' list always "
+    "includes the claimant's own entity id, even when no real connection to "
+    "anything else was found — its presence alone is NOT evidence of a "
+    "link. Only treat network analysis as showing a genuine link when "
+    "'shared_entity_prior_claims' is non-empty (the claimant is actually "
+    "connected to specific prior claims).\n\n"
+    "A claim with fraud signals AND a non-empty shared_entity_prior_claims "
+    "list should be high risk; a claim with only one of those two things "
+    "present (fraud signals with no shared prior claims, or shared prior "
+    "claims with no fraud signals) should be medium; a claim with neither "
+    "should be low. Ground the summary only in the data given — do not "
+    "invent findings."
 )
 
 
