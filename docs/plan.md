@@ -380,7 +380,7 @@ mcp_proj/
 
 | ID | Phase | Evidence artifact |
 |---|---|---|
-| NFR-01 | 5 | `.env.example`, `README.md`, `.gitignore` |
+| NFR-01 | 5 | `.env.example` (created early, on `feature/mcp-context-memory`, ahead of Phase 5 — practical pull-forward so a real `.env` could be configured for the Gemini key as soon as `src/config.py` existed; `README.md`/`.gitignore` secrets coverage still finalized in Phase 5) |
 | NFR-02 | 5 | `README.md` quick-start, `sample_claims/`, `evidence/phase5_full_run_log.json` |
 | NFR-03 | 3 | `src/context/quarantine.py` |
 | NFR-04 | 2 | structured JSON logging format (`src/graph/` node execution logs), reused by every later evidence artifact |
