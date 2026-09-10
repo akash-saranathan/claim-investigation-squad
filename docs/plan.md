@@ -210,18 +210,21 @@ rubric benefit; nothing in AC-02/AC-03 requires it.
   claims through the live graph: 4 + 4, plus 1 corrective re-run), separate
   from the 1 call spent verifying `compress_thread` below.
 
-**Must be live Gemini calls in Phase 4 (not deferrable to a later polish
-pass — these ACs are only satisfiable with real model reasoning):**
-- AC-11 (agentic-RAG): the decision to call the retrieval tool must be the
-  model's own tool-calling choice, given the claim and the RAG tool
-  definition — not a Python condition on a field or keyword. "Retrieval
-  inside the loop, not a fixed step" is the literal AC-11 wording and is not
-  satisfiable by a hardcoded `if`.
-- AC-12 (reflection/self-healing): the "low-confidence" judgment that
-  triggers a retry must come from real model output — either a structured
-  confidence field Gemini returns with its answer, or a separate reflection
-  call that critiques the prior output — not a hardcoded numeric threshold
-  standing alone (a threshold may still gate a model-produced value).
+**Live Gemini calls in Phase 4 — DONE, live-verified (5 calls total):**
+- AC-11 (agentic-RAG): `src/rag/rag_tool.py`'s `decide_and_lookup_typology()`
+  gives Gemini the retrieval tool via `bind_tools` and lets it decide.
+  Live-verified with 2 calls — a claim with genuine fraud signals (decided
+  to call, formed its own search query, retrieved the correct typology) and
+  a claim with none (decided not to call, explained why). See
+  `evidence/phase4_rag_decision_trace.md`.
+- AC-12 (reflection/self-healing): `src/reflection/self_healing_loop.py`'s
+  `reflect_on_output()` is a separate Gemini call critiquing the prior
+  attempt; `CONFIDENCE_RETRY_THRESHOLD` gates that model-produced value, not
+  a bare heuristic. Live-verified with 3 calls — a simulated tool-failure
+  recovery, and a genuinely low-confidence output (an overreaching,
+  unsupported claim, scored 0.2 by the model) that retried to a
+  well-grounded one (scored 0.95). See
+  `evidence/phase4_reflection_trace.md`.
 
 ---
 

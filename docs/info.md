@@ -189,12 +189,26 @@ sample claims through `build_graph(live=True)` (4 + 4), 1 corrective re-run
 of just `evidence_summary` after the prompt fix, and 1 standalone
 `compress_thread` verification call.
 
-## Phase 4 — Agentic-RAG Tool & Reflection/Self-Healing Loop — NOT STARTED
+## Phase 4 — Agentic-RAG Tool & Reflection/Self-Healing Loop — DONE (AC-11, AC-12 live-verified)
 
-Will cover: AC-11 (the agent deciding, on its own, when a fraud-typology
-lookup is needed) and AC-12 (recovering from a failed tool call or a
-low-confidence result instead of just crashing). This entry will be filled in
-once that branch starts.
+**Branch:** `feature/rag-reflection` (off `feature/mcp-context-memory`)
+
+**Files created and what each covers:**
+
+| File | What it contains |
+|---|---|
+| `data/fraud_typology_corpus/*.md` | 5 short synthetic reference docs, one per fraud typology (high-value outlier, repeat-claimant pattern, documentation gap, staged collision, rapid policy-to-claim interval). |
+| `src/rag/fraud_indicator_index.py` | Indexes the corpus into a Chroma collection (local Sentence-Transformers embeddings, no Gemini) and exposes `search()`. Reuses the same `LocalEmbeddingFunction` built for Phase 3's memory store (made public — was `_LocalEmbeddingFunction` — since it's now shared across two modules). |
+| `src/rag/rag_tool.py` | `fraud_typology_lookup` (a plain LangChain tool over the index) and `decide_and_lookup_typology()` — the agentic part: Gemini is given the tool and the claim's evidence summary and decides for itself whether to call it (AC-11 requires this be the model's own choice, not a Python `if`). |
+| `tests/test_rag_tool_invocation.py` | Deterministic only: the index returns the right typology for a given query (no Gemini), and the decision step refuses to run without a real API key. 4 tests. |
+| `src/reflection/self_healing_loop.py` | `run_with_self_healing()` — retries on exception (simulated tool failure) or on low confidence, where confidence comes from a *separate* Gemini call (`reflect_on_output`) critiquing the prior attempt, not a bare threshold. Explicit exit after `MAX_RETRIES` (2) — does not loop forever. Also covers NFR-07 (per-attempt timeout, explicit retry count, explicit exit). |
+| `tests/test_reflection_loop.py` | Deterministic only: retry-on-exception, retry-on-low-confidence, and both exhausted-retries exit paths, with `reflect_on_output` monkeypatched to canned judgments — proves the control flow without spending a call. 5 tests. |
+| `evidence/phase4_rag_decision_trace.md` | Live proof (2 calls): one claim with real fraud signals where the model decided to call the tool (and formed its own search query, retrieving the correct typology), one with none where it correctly declined and explained why. |
+| `evidence/phase4_reflection_trace.md` | Live proof (3 calls): a simulated tool-failure recovery, and a genuinely low-confidence output — a deliberately overreaching, unsupported claim scored **0.2** by the live model — that retried to a well-grounded one scored **0.95**. Not scripted; the scores are the model's own judgment. |
+
+**Live verification call budget: 5 calls total**, matching the estimate given before starting (2 RAG + 3 reflection). All code was written and fully tested deterministically first (0 calls) before any live call was spent — same discipline as Phase 3.
+
+No bugs found during this phase's live verification (unlike Phase 3, which caught the `.env` loading bug and the evidence-summary prompt-ambiguity bug) — both AC-11 and AC-12 behaved correctly on the first live attempt.
 
 ## Phase 5 — Reproducibility, Hygiene, Traceability Pass — NOT STARTED
 
