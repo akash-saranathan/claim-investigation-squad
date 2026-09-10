@@ -1,0 +1,378 @@
+# Build Plan — Fraud Investigation Copilot (AAIE_AGT_007_INS)
+
+Source of truth: `docs/ref_doc.md` (not modified by this plan or by any later phase).
+
+This plan sequences the work into five phases, each mapped to specific Acceptance
+Criteria (AC-NN), Non-Functional Requirements (NFR-NN), and rubric parameters from
+`docs/ref_doc.md` Sections 5, 7, and 9. Section 5 of this document is a full
+traceability cross-check confirming every AC, NFR, and rubric parameter appears in
+exactly one phase.
+
+---
+
+## 1. Phase Breakdown
+
+### Phase 1 — Business Case & Requirements Docs
+Branch: `feature/business-case` (off `main`)
+
+**Delivers**
+- `docs/business-case.md`: problem statement, actors, success metrics for the
+  fraud-investigation workflow.
+- `docs/acceptance-criteria.md`: AC-01–AC-12 restated in testable form, each tied
+  to the test/artifact that will prove it (filled in as later phases land).
+- `docs/single-vs-multi-agent.md`: the single-vs-multi-agent decision and
+  LangGraph-vs-alternatives framework rationale.
+- `sample_claims/`: initial synthetic flagged-claim JSON fixtures (no real data),
+  used as fixtures for every later phase.
+
+**Satisfies**
+- AC: none directly implemented (ACs 01–12 are architecture/runtime criteria);
+  this phase produces the testable restatement of all twelve.
+- NFR-05 (synthetic data only, no PII in logs — governance stated here, enforced
+  everywhere), NFR-06 (single-vs-multi + framework rationale documented).
+- Rubric — Business & Requirements (10 marks): Business-case clarity (4),
+  AC definition (3), Single-vs-multi justification (3).
+
+### Phase 2 — LangGraph Core
+Branch: `feature/langgraph-core` (off `feature/business-case`)
+
+**Delivers**
+- `src/graph/state.py`: typed state object (Pydantic) shared across nodes.
+- `src/graph/supervisor.py` + `src/graph/workers/`: supervisor routing to
+  signal-collection, network-analysis, evidence-summary, and referral workers.
+- `src/graph/routing.py`: conditional edges driven by state (e.g. strong-indicator
+  → SIU referral, low-risk → clearance note).
+- `src/graph/checkpoint.py`: `langgraph-checkpoint-sqlite` checkpointer wired into
+  the graph for pause/resume.
+- Pydantic schemas validated at every node handoff boundary.
+- `docs/agent-pattern-rationale.md`: short rationale for the chosen agent pattern
+  (supervisor + ReAct-style workers).
+- `evidence/phase2_orchestration_transcript.md`: committed run transcript showing
+  the supervisor routing a sample claim through workers end-to-end. Worker tool
+  calls are stubbed at this stage — MCP tools don't exist until Phase 3 (see
+  Deviation D-1 below).
+- Structured JSON logging format established for graph node executions; every
+  later phase's evidence files reuse this format.
+
+**Satisfies**
+- AC-01, AC-02, AC-03, AC-04, AC-05.
+- NFR-04 (structured JSON logs/traces — format established here, populated in
+  every subsequent phase).
+- Rubric — Agent Architecture & LangGraph (24 marks, all 5 parameters) +
+  Patterns & Multi-Agent, partial: Pattern implementation (6), Multi-agent
+  orchestration + transcript (7).
+
+### Phase 3 — Custom MCP Server, Context Engineering, Tiered Memory
+Branch: `feature/mcp-context-memory` (off `feature/langgraph-core`)
+
+**Delivers**
+- `mcp_server/server.py` (stdio): ≥2 tools (`claim_history`, `fraud_rules`,
+  `entity_lookup`) + 1 resource (`fraud_indicator_catalog`).
+- `src/graph/` wiring updated to consume the MCP server via
+  `langchain-mcp-adapters`, replacing Phase 2's stub tools in the worker nodes.
+- `docs/mcp-integration-decision.md`: MCP vs. direct API vs. direct-DB vs. A2A
+  writeup.
+- `evidence/phase3_mcp_tool_call_transcript.md`: committed transcript showing the
+  agent invoking an MCP tool.
+- `src/context/`: write/select/compress/isolate strategy implementation,
+  `summarization_middleware.py` for long-thread compression, `quarantine.py`
+  isolating untrusted claim-narrative free text from the instruction channel.
+- `docs/context-engineering.md`: short doc mapping the four strategies to code.
+- `src/memory/`: short-term working memory + long-term/semantic memory
+  (Chroma/FAISS via Sentence-Transformers embeddings), `eviction_policy.py`
+  (TTL/LRU/importance-weighted, documented).
+- `tests/test_cross_session_persistence.py` +
+  `evidence/phase3_memory_cross_session_test_output.log`: a new session recalling
+  a fact written in a prior session, with committed output.
+
+**Satisfies**
+- AC-06, AC-07, AC-08, AC-09, AC-10.
+- NFR-03 (context quarantine), NFR-08 (context-window compression).
+- Rubric — Context Engineering (12, all 3), Memory Systems (14, all 3),
+  MCP & Interoperability (14, all 3).
+
+### Phase 4 — Agentic-RAG Tool & Reflection/Self-Healing Loop
+Branch: `feature/rag-reflection` (off `feature/mcp-context-memory`)
+
+**Delivers**
+- `data/fraud_typology_corpus/`: synthetic fraud-indicator/typology reference
+  documents.
+- `src/rag/`: Chroma/FAISS-backed retrieval tool the agent decides to call
+  in-loop (not a fixed pipeline step) for fraud-indicator/typology lookups.
+- `evidence/phase4_rag_decision_trace.md`: trace showing the agent choosing to
+  call the RAG tool during a run.
+- `src/reflection/self_healing_loop.py`: re-plan/retry on tool failure or
+  low-confidence output, with explicit timeout, retry, and exit conditions.
+- `evidence/phase4_reflection_trace.md`: committed trace of the self-healing loop
+  firing (e.g. simulated tool failure recovered).
+
+**Satisfies**
+- AC-11, AC-12.
+- NFR-07 (graceful degradation: timeouts, retries, exit conditions).
+- Rubric — Patterns & Multi-Agent, remainder: Reflection/self-healing (5).
+  Agentic RAG & Reproducibility, partial: Agentic-RAG tool (4).
+
+### Phase 5 — Reproducibility, Hygiene, AC-Traceability Pass, Good-to-Haves
+Branch: `feature/polish-reproducibility` (off `feature/rag-reflection`)
+
+**Delivers**
+- `README.md`: full quick-start, single documented run command, architecture
+  summary.
+- `.env.example`: all required env vars (Gemini API key, model name, DB/index
+  paths) with no real secrets; `.gitignore` covers `.env`, local SQLite/Chroma
+  data.
+- `src/interface/cli.py` (or Streamlit/Gradio entry point) formalized as the
+  single-command driver referenced by the README.
+- AC-traceability pass: every AC-NN and NFR-NN cross-checked against a committed
+  test or evidence artifact (Section 5 of this plan is the working checklist);
+  `docs/acceptance-criteria.md` updated with the final artifact references.
+- `evidence/phase5_full_run_log.json`: a full end-to-end run log of the final
+  system.
+- Good-to-have selection (time-permitting, does not block Pass/Merit):
+  single-vs-multi comparison run, second MCP server or A2A demo,
+  importance-weighted semantic memory, link-analysis across prior claims,
+  lightweight routing/memory UI.
+
+**Satisfies**
+- No new ACs (closes out traceability for all twelve).
+- NFR-01 (no secrets, `.env.example`), NFR-02 (single-command run, sample inputs,
+  README quick-start).
+- Rubric — Agentic RAG & Reproducibility, remainder: Reproducibility/secrets (4).
+
+---
+
+## 2. Deviations From the Proposed Breakdown
+
+- **D-1 (Phase 2 orchestration transcript uses stub tools).** Rubric parameter
+  "Multi-agent orchestration + transcript" (7 marks) is scored on graph topology
+  and hand-offs, not specifically on MCP tool content — AC-10's MCP-tool-call
+  transcript is a separate, later requirement. Building the orchestration
+  transcript in Phase 2 with stub worker tools (real MCP tools land in Phase 3)
+  lets Phase 2 close out cleanly instead of blocking on Phase 3. No AC or rubric
+  parameter is double-counted: AC-10 and the "Adapter integration + tool-call
+  log" parameter are scored only in Phase 3 against the real MCP transcript.
+- **D-2 (marks are not evenly distributed across phases).** Phase 2 carries 37
+  of 100 marks, Phase 3 carries 40, Phase 5 carries only 4. This is a direct
+  consequence of how `docs/ref_doc.md` Section 9 weights categories (Agent
+  Architecture, Memory, and MCP dominate) — it is not a redefinition of phase
+  scope, just an honest reflection of where the rubric concentrates marks.
+- **D-3 (NFR-04, logging format).** Structured JSON logging is a cross-cutting
+  requirement (every phase's evidence is a JSON/markdown log). It is assigned to
+  Phase 2 because that is where the log *format* is established; every later
+  phase's evidence artifacts are instances of that format, not separate
+  deliveries of NFR-04.
+- **D-4 (NFR-05, synthetic data).** Assigned to Phase 1 because the synthetic-
+  data rule is stated and the seed `sample_claims/` fixtures are created there;
+  every later phase reuses/extends those fixtures rather than re-establishing
+  the rule.
+
+No other deviations from the proposed 5-phase breakdown were needed — the
+reference document's scope maps cleanly onto it.
+
+---
+
+## 3. Proposed Repository Structure
+
+```
+mcp_proj/
+├── README.md                              Phase 5
+├── .env.example                           Phase 5
+├── .gitignore                             main's first commit (seed), extended per phase
+├── requirements.txt                       Phase 1 (seed), extended per phase
+├── plan.md                                this file
+├── docs/
+│   ├── ref_doc.md                         existing — untouched
+│   ├── business-case.md                   Phase 1
+│   ├── acceptance-criteria.md             Phase 1 (seed), finalized Phase 5
+│   ├── single-vs-multi-agent.md           Phase 1
+│   ├── agent-pattern-rationale.md         Phase 2
+│   ├── context-engineering.md             Phase 3
+│   ├── mcp-integration-decision.md        Phase 3
+│   └── memory-policy.md                   Phase 3
+├── src/
+│   ├── config.py                          Phase 2
+│   ├── graph/
+│   │   ├── state.py                       Phase 2 — AC-01
+│   │   ├── supervisor.py                  Phase 2 — AC-02
+│   │   ├── workers/
+│   │   │   ├── signal_collection.py       Phase 2
+│   │   │   ├── network_analysis.py        Phase 2
+│   │   │   ├── evidence_summary.py        Phase 2
+│   │   │   └── referral.py                Phase 2
+│   │   ├── routing.py                     Phase 2 — AC-03
+│   │   ├── checkpoint.py                  Phase 2 — AC-05
+│   │   └── build_graph.py                 Phase 2
+│   ├── context/
+│   │   ├── write_select_compress.py       Phase 3
+│   │   ├── summarization_middleware.py    Phase 3 — NFR-08
+│   │   └── quarantine.py                  Phase 3 — NFR-03
+│   ├── memory/
+│   │   ├── short_term.py                  Phase 3 — AC-06
+│   │   ├── long_term_store.py             Phase 3 — AC-06
+│   │   ├── eviction_policy.py             Phase 3 — AC-08
+│   │   └── session_recall.py              Phase 3 — AC-07
+│   ├── rag/
+│   │   ├── fraud_indicator_index.py       Phase 4 — AC-11
+│   │   └── rag_tool.py                    Phase 4 — AC-11
+│   ├── reflection/
+│   │   └── self_healing_loop.py           Phase 4 — AC-12, NFR-07
+│   └── interface/
+│       └── cli.py                         Phase 2 (minimal), formalized Phase 5
+├── mcp_server/
+│   ├── server.py                          Phase 3 — AC-09
+│   ├── tools/
+│   │   ├── claim_history.py               Phase 3
+│   │   ├── fraud_rules.py                 Phase 3
+│   │   └── entity_lookup.py               Phase 3
+│   └── resources/
+│       └── fraud_indicator_catalog.py     Phase 3
+├── data/
+│   └── fraud_typology_corpus/             Phase 4 — synthetic RAG source docs
+├── sample_claims/
+│   └── *.json                             Phase 1 (seed), extended per phase
+├── evidence/
+│   ├── phase2_orchestration_transcript.md Phase 2
+│   ├── phase3_mcp_tool_call_transcript.md Phase 3
+│   ├── phase3_memory_cross_session_test_output.log   Phase 3
+│   ├── phase4_rag_decision_trace.md       Phase 4
+│   ├── phase4_reflection_trace.md         Phase 4
+│   └── phase5_full_run_log.json           Phase 5
+└── tests/
+    ├── test_state.py                      Phase 2 — AC-01
+    ├── test_routing.py                    Phase 2 — AC-03
+    ├── test_structured_output.py          Phase 2 — AC-04
+    ├── test_checkpoint_resume.py          Phase 2 — AC-05
+    ├── test_memory_recall.py              Phase 3 — AC-06
+    ├── test_cross_session_persistence.py  Phase 3 — AC-07
+    ├── test_eviction_policy.py            Phase 3 — AC-08
+    ├── test_mcp_server.py                 Phase 3 — AC-09
+    ├── test_mcp_adapter_integration.py    Phase 3 — AC-10
+    ├── test_rag_tool_invocation.py        Phase 4 — AC-11
+    └── test_reflection_loop.py            Phase 4 — AC-12
+```
+
+---
+
+## 4. Evidence Artifacts Required Per Phase (Evidence-in-Repo Rule)
+
+| Phase | Committed evidence artifacts |
+|---|---|
+| 1 | `docs/business-case.md`, `docs/acceptance-criteria.md`, `docs/single-vs-multi-agent.md`, seed `sample_claims/*.json` |
+| 2 | `evidence/phase2_orchestration_transcript.md`, `tests/test_state.py` + output, `tests/test_routing.py` + output, `tests/test_structured_output.py` + output, `tests/test_checkpoint_resume.py` + output, `docs/agent-pattern-rationale.md` |
+| 3 | `evidence/phase3_mcp_tool_call_transcript.md`, `evidence/phase3_memory_cross_session_test_output.log`, `tests/test_memory_recall.py`, `tests/test_cross_session_persistence.py`, `tests/test_eviction_policy.py`, `tests/test_mcp_server.py`, `tests/test_mcp_adapter_integration.py`, `docs/context-engineering.md`, `docs/mcp-integration-decision.md`, `docs/memory-policy.md` |
+| 4 | `evidence/phase4_rag_decision_trace.md`, `evidence/phase4_reflection_trace.md`, `tests/test_rag_tool_invocation.py`, `tests/test_reflection_loop.py` |
+| 5 | `README.md`, `.env.example`, `evidence/phase5_full_run_log.json`, finalized `docs/acceptance-criteria.md` |
+
+---
+
+## 5. Full Traceability Table
+
+### 5.1 Acceptance Criteria
+
+| ID | Phase | Evidence artifact |
+|---|---|---|
+| AC-01 | 2 | `src/graph/state.py`, `tests/test_state.py` |
+| AC-02 | 2 | `src/graph/supervisor.py`, `evidence/phase2_orchestration_transcript.md` |
+| AC-03 | 2 | `src/graph/routing.py`, `tests/test_routing.py` |
+| AC-04 | 2 | node Pydantic schemas, `tests/test_structured_output.py` |
+| AC-05 | 2 | `src/graph/checkpoint.py`, `tests/test_checkpoint_resume.py` |
+| AC-06 | 3 | `src/memory/short_term.py`, `long_term_store.py`, `tests/test_memory_recall.py` |
+| AC-07 | 3 | `tests/test_cross_session_persistence.py`, `evidence/phase3_memory_cross_session_test_output.log` |
+| AC-08 | 3 | `src/memory/eviction_policy.py`, `tests/test_eviction_policy.py` |
+| AC-09 | 3 | `mcp_server/`, `tests/test_mcp_server.py` |
+| AC-10 | 3 | `evidence/phase3_mcp_tool_call_transcript.md`, `tests/test_mcp_adapter_integration.py` |
+| AC-11 | 4 | `src/rag/`, `tests/test_rag_tool_invocation.py`, `evidence/phase4_rag_decision_trace.md` |
+| AC-12 | 4 | `src/reflection/self_healing_loop.py`, `evidence/phase4_reflection_trace.md`, `tests/test_reflection_loop.py` |
+
+### 5.2 Non-Functional Requirements
+
+| ID | Phase | Evidence artifact |
+|---|---|---|
+| NFR-01 | 5 | `.env.example`, `README.md`, `.gitignore` |
+| NFR-02 | 5 | `README.md` quick-start, `sample_claims/`, `evidence/phase5_full_run_log.json` |
+| NFR-03 | 3 | `src/context/quarantine.py` |
+| NFR-04 | 2 | structured JSON logging format (`src/graph/` node execution logs), reused by every later evidence artifact |
+| NFR-05 | 1 | `docs/business-case.md` (synthetic-data statement), seed `sample_claims/*.json` |
+| NFR-06 | 1 | `docs/single-vs-multi-agent.md` |
+| NFR-07 | 4 | `src/reflection/self_healing_loop.py` |
+| NFR-08 | 3 | `src/context/summarization_middleware.py` |
+
+### 5.3 Rubric Parameters (22 / 100)
+
+| # | Parameter | Marks | Phase | Evidence artifact |
+|---|---|---|---|---|
+| 1 | Business-case clarity | 4 | 1 | `docs/business-case.md` |
+| 2 | AC definition | 3 | 1 | `docs/acceptance-criteria.md` |
+| 3 | Single-vs-multi justification | 3 | 1 | `docs/single-vs-multi-agent.md` |
+| 4 | Typed state | 5 | 2 | `src/graph/state.py` |
+| 5 | Graph topology | 6 | 2 | `src/graph/build_graph.py`, `evidence/phase2_orchestration_transcript.md` |
+| 6 | Conditional routing | 6 | 2 | `src/graph/routing.py`, `tests/test_routing.py` |
+| 7 | Checkpointing (Deterministic) | 4 | 2 | `src/graph/checkpoint.py`, `tests/test_checkpoint_resume.py` |
+| 8 | Structured output | 3 | 2 | node schemas, `tests/test_structured_output.py` |
+| 9 | Pattern implementation | 6 | 2 | `docs/agent-pattern-rationale.md`, `src/graph/supervisor.py` |
+| 10 | Multi-agent orchestration + transcript | 7 | 2 | `evidence/phase2_orchestration_transcript.md` |
+| 11 | Reflection / self-healing | 5 | 4 | `src/reflection/self_healing_loop.py`, `evidence/phase4_reflection_trace.md` |
+| 12 | Write/select/compress/isolate | 5 | 3 | `docs/context-engineering.md`, `src/context/` |
+| 13 | Compression middleware | 4 | 3 | `src/context/summarization_middleware.py` |
+| 14 | Context quarantine | 3 | 3 | `src/context/quarantine.py` |
+| 15 | Tiered memory | 5 | 3 | `src/memory/short_term.py`, `long_term_store.py` |
+| 16 | Cross-session persistence (Deterministic) | 6 | 3 | `tests/test_cross_session_persistence.py`, `evidence/phase3_memory_cross_session_test_output.log` |
+| 17 | Eviction policy | 3 | 3 | `src/memory/eviction_policy.py` |
+| 18 | Custom MCP server (Deterministic) | 6 | 3 | `mcp_server/` |
+| 19 | Adapter integration + tool-call log | 5 | 3 | `evidence/phase3_mcp_tool_call_transcript.md` |
+| 20 | Integration decision | 3 | 3 | `docs/mcp-integration-decision.md` |
+| 21 | Agentic-RAG tool | 4 | 4 | `src/rag/`, `tests/test_rag_tool_invocation.py` |
+| 22 | Reproducibility / secrets | 4 | 5 | `README.md`, `.env.example` |
+
+**Marks per phase:** Phase 1 = 10, Phase 2 = 37, Phase 3 = 40, Phase 4 = 9,
+Phase 5 = 4. Total = 100. ✓
+
+**Coverage check:** all 12 ACs, all 8 NFRs, and all 22 rubric parameters appear
+in exactly one phase above. No item is unassigned or double-assigned.
+
+---
+
+## 6. Git & Branching Strategy
+
+**Branch structure — a linear stack, each branch off the previous:**
+
+```
+main
+ └─ feature/business-case              (Phase 1)
+     └─ feature/langgraph-core          (Phase 2)
+         └─ feature/mcp-context-memory  (Phase 3)
+             └─ feature/rag-reflection  (Phase 4)
+                 └─ feature/polish-reproducibility  (Phase 5)
+```
+
+Every branch is ultimately off `main` (transitively, through the stack) but is
+created off the tip of the phase that precedes it, not off `main` directly —
+except `feature/business-case`, which is the only branch created off `main`.
+
+**`main`'s first commit** contains only `README.md` (placeholder) and
+`.gitignore` — nothing else. No further commits are made directly to `main`
+after this; `.gitignore` from the first commit already excludes `.env` and any
+local SQLite/Chroma data files (see the note below), so there is no window
+between repo creation and the Phase 1 seed commit where a secret or local data
+file could land in history unignored.
+
+**Work happens only on phase branches.** Each phase's commits land on its own
+branch, in small single-purpose commits, until every AC/NFR/rubric item
+assigned to that phase (Section 5) is covered by a committed artifact on that
+branch.
+
+**Merging happens later, on the office laptop, via GitLab MR** — not locally.
+For each phase branch, in strict branch order (`feature/business-case` first,
+then `feature/langgraph-core`, and so on): open an MR against `main`, merge
+using the merge-commit method with squash disabled, so the merge is a true
+`--no-ff`-equivalent merge commit that preserves the branch's individual
+commits. No branch is merged out of order, and no branch is merged before the
+one it stacks on has itself been merged into `main`.
+
+**Rubric linkage.** This workflow satisfies `docs/ref_doc.md` Section 8.1's
+requirement: *"PR-driven Git history: at least 3 PR-driven merges
+(`git merge --no-ff`); no direct pushes to main."* Five phase branches merged
+via five GitLab MRs (merge-commit method) exceeds the minimum of 3, and the
+only commit made directly to `main` outside of an MR is the single initial
+placeholder commit, which precedes any branch work and contains no
+application code or evidence artifacts.
