@@ -21,6 +21,7 @@ import streamlit as st
 
 from src.graph.build_graph import build_graph
 from src.graph.state import ClaimInvestigationState, ClaimNarrative, FlaggedClaim
+from src.memory.langmem_insights import extract_insights
 from src.memory.long_term_store import open_store, recall
 
 st.set_page_config(page_title="Fraud Investigation Copilot", layout="wide")
@@ -60,6 +61,12 @@ if st.sidebar.button("Run investigation"):
                 accumulated[key] = value.model_dump(mode="json") if hasattr(value, "model_dump") else value
 
     result = ClaimInvestigationState.model_validate(accumulated)
+    st.session_state["last_result"] = result
+    st.session_state["last_nodes_visited"] = nodes_visited
+
+if "last_result" in st.session_state:
+    result = st.session_state["last_result"]
+    nodes_visited = st.session_state["last_nodes_visited"]
 
     st.subheader("Routing path")
     st.write(" -> ".join(nodes_visited))
@@ -79,6 +86,23 @@ if st.sidebar.button("Run investigation"):
     outcome = result.referral_decision.action.value
     color = "red" if outcome == "refer_to_siu" else "green"
     st.markdown(f"### Outcome: :{color}[{outcome}]  (risk: {result.evidence_summary.risk_level.value})")
+
+    st.divider()
+    st.subheader("Memory Insights (LangMem)")
+    st.caption(
+        "Illustrative only, read-only — uses langmem.create_memory_manager() to "
+        "show what an LLM would consider worth remembering from this "
+        "investigation. Separate from, and never written to, the real "
+        "long-term memory store above (requires GEMINI_API_KEY)."
+    )
+    if st.button("Extract insights for this investigation"):
+        with st.spinner("Extracting insights via LangMem..."):
+            try:
+                insights = extract_insights(result)
+                for insight in insights:
+                    st.write(f"- {insight['content']}")
+            except RuntimeError as exc:
+                st.error(str(exc))
 
 st.sidebar.divider()
 st.sidebar.subheader("Memory state")
