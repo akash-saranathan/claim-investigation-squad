@@ -65,10 +65,19 @@ def _get_embedding_function() -> LocalEmbeddingFunction:
     return _embedding_function_cache
 
 
-def open_store(db_path: str = DEFAULT_DB_PATH):
+def open_store(db_path: str | None = None):
     """Opens (creating if needed) the persistent semantic memory collection
     at `db_path`. A fresh call with the same `db_path` — including from a
-    new process — reconnects to the same on-disk data."""
+    new process — reconnects to the same on-disk data.
+
+    `db_path` defaults to the module-level `DEFAULT_DB_PATH`, looked up at
+    call time (not baked in as a parameter default) so tests can
+    monkeypatch `DEFAULT_DB_PATH` to redirect callers that don't pass an
+    explicit path — e.g. the graph nodes in `src/graph/workers/referral.py`,
+    which call `open_store()` with no arguments and can't accept one (a
+    LangGraph node's signature is fixed to `(state) -> dict`)."""
+    if db_path is None:
+        db_path = DEFAULT_DB_PATH
     client = chromadb.PersistentClient(path=db_path)
     return client.get_or_create_collection(COLLECTION_NAME, embedding_function=_get_embedding_function())
 

@@ -56,15 +56,23 @@ def test_long_term_store_recalls_a_fact_by_semantic_similarity(tmp_path):
     assert "SHOP-SYN-19" in results[0]["text"]
 
 
-def test_investigating_a_claim_through_the_graph_writes_a_memory_fact():
+def test_investigating_a_claim_through_the_graph_writes_a_memory_fact(tmp_path, monkeypatch):
     """End-to-end proof that the *pipeline* calls write_fact(), not just
     that write_fact() itself works in isolation (the test above only
     proves the latter — this was the actual gap: the memory system was
     fully built and tested, but nothing in the graph ever called it, so a
-    real investigation never made the system remember anything). Uses the
-    real default store (same one the CLI/Streamlit use — the graph nodes
-    don't accept a db_path override, matching how AC-09's MCP-backed
-    workers are tested against real infrastructure rather than a mock)."""
+    real investigation never made the system remember anything).
+
+    The graph nodes (`src/graph/workers/referral.py`) call `open_store()`
+    with no arguments — a LangGraph node's signature is fixed to
+    `(state) -> dict`, so there's no way to pass a test-specific path
+    through the call. Instead, `DEFAULT_DB_PATH` (the module-level default
+    `open_store()` falls back to) is monkeypatched to an isolated tmp_path
+    for the duration of this test, so it exercises the real node/graph
+    code without writing test data into the real `chroma_db/` store the
+    CLI and Streamlit UI read from."""
+    monkeypatch.setattr(long_term_store, "DEFAULT_DB_PATH", str(tmp_path / "chroma_test_isolated"))
+
     claim = FlaggedClaim(
         claim_id="CLM-SYN-TEST-MEMORY-WIRING",
         policy_number="POL-SYN-TEST",
