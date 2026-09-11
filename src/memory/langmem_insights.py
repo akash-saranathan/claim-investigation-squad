@@ -59,11 +59,38 @@ def _build_conversation(state: ClaimInvestigationState) -> list:
     return messages
 
 
+_EPISODIC_INSTRUCTIONS = (
+    "You extract a case-specific (episodic) memory from a single fraud claim "
+    "investigation. Extract exactly one memory that records what happened in "
+    "THIS specific investigation, not a general description of how the agent "
+    "or system operates.\n\n"
+    "Always include, when present in the input: the claim id, the "
+    "claimant/entity id, the claim type and claimed amount, the specific "
+    "fraud signals found (or that none were found), the assessed risk "
+    "level, and the final decision (referral or clearance) with its "
+    "reason.\n\n"
+    "Do NOT write general/procedural statements like 'the agent evaluates "
+    "fraud signals and performs network analysis' — instead write what was "
+    "actually found and decided for this claim, e.g. 'Claim CLM-SYN-0001 "
+    "(entity ENT-SYN-4471, auto collision, $18,750.00) was assessed high "
+    "risk due to a repeat-claimant pattern linking it to prior claims "
+    "CLM-SYN-0009 and CLM-SYN-0014, and was referred to the SIU.'\n\n"
+    "Do NOT include confidence notation, probability markers (e.g. 'p(x)'), "
+    "or any other meta-commentary in the memory content — write plain, "
+    "direct prose only."
+)
+
+
 def extract_insights(state: ClaimInvestigationState) -> list[dict]:
     """Runs the completed investigation through LangMem's memory manager and
     returns what it extracted as worth remembering. Read-only / illustrative
-    — does not write to any store."""
-    manager = create_memory_manager(get_llm())
+    — does not write to any store.
+
+    Uses custom `instructions` (rather than LangMem's default, which biases
+    toward generic procedural/self-knowledge extraction) to consistently
+    produce case-specific output tied to this claim's actual id, amount,
+    entities, and outcome."""
+    manager = create_memory_manager(get_llm(), instructions=_EPISODIC_INSTRUCTIONS)
     messages = _build_conversation(state)
     extracted = manager.invoke({"messages": messages})
     return [{"id": item.id, "content": item.content.content} for item in extracted]
