@@ -8,10 +8,18 @@ with `reflect_on_output` monkeypatched to canned judgments, so no API key
 or live call is needed to prove the control flow is correct. The genuine
 live-model confidence behavior is proven separately in
 `evidence/phase4_reflection_trace.md`.
+
+The two `test_signal_collection_live_wiring_*` tests below are different in
+kind: they prove the *pipeline* (`signal_collection_node_live`) actually
+calls `run_with_self_healing()`, not just that the loop works standalone.
+This was a real gap (same pattern as AC-06's memory-wiring gap, see
+`docs/info.md`) — the loop was built and live-verified, but nothing in
+`src/graph/` ever called it until this fix.
 """
 
 import pytest
 
+from src.graph.state import ClaimInvestigationState, ClaimNarrative, FlaggedClaim, SignalCollectionResult
 from src.reflection.self_healing_loop import (
     MAX_RETRIES,
     ReflectionJudgment,
@@ -97,3 +105,57 @@ def test_reflect_on_output_refuses_to_run_without_an_api_key(monkeypatch):
     monkeypatch.setattr("src.llm.GEMINI_API_KEY", None)
     with pytest.raises(RuntimeError):
         reflect_on_output("some output", "some input")
+
+
+def _claim() -> FlaggedClaim:
+    return FlaggedClaim(
+        claim_id="CLM-TEST",
+        policy_number="POL-TEST",
+        claimant_id="ENT-TEST",
+        claim_type="auto_collision",
+        claimed_amount=20000.0,
+        incident_date="2026-01-01",
+        narrative=ClaimNarrative(text="test"),
+        flagged_reason="test",
+    )
+
+
+def test_signal_collection_live_wiring_invokes_self_healing_loop(monkeypatch):
+    import src.graph.workers.signal_collection as mod
+
+    calls = []
+
+    def fake_run_with_self_healing(attempt_fn, describe_output, original_input):
+        calls.append(original_input)
+        return {
+            "result": SignalCollectionResult(fraud_signals=["mocked"], matched_fraud_rules=["mocked_rule"]),
+            "succeeded": True,
+            "trace": [],
+            "last_error": None,
+        }
+
+    monkeypatch.setattr(mod, "run_with_self_healing", fake_run_with_self_healing)
+
+    result = mod.signal_collection_node_live(ClaimInvestigationState(claim=_claim()))
+
+    assert len(calls) == 1, "the node must call run_with_self_healing"
+    assert result["signal_result"].fraud_signals == ["mocked"]
+
+
+def test_signal_collection_live_falls_back_to_deterministic_rules_when_self_healing_fails(
+    monkeypatch,
+):
+    """NFR-07 graceful degradation, exercised through the actual node: when
+    the self-healing loop exhausts its retries, the live node falls back to
+    the deterministic rule set rather than propagating a failure."""
+    import src.graph.workers.signal_collection as mod
+
+    def fake_run_with_self_healing(attempt_fn, describe_output, original_input):
+        return {"result": None, "succeeded": False, "trace": [], "last_error": "simulated exhaustion"}
+
+    monkeypatch.setattr(mod, "run_with_self_healing", fake_run_with_self_healing)
+
+    claim = _claim()
+    result = mod.signal_collection_node_live(ClaimInvestigationState(claim=claim))
+
+    assert result["signal_result"] == mod.collect_signals(claim)

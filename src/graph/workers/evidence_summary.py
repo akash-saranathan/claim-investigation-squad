@@ -7,6 +7,13 @@ either -> medium, neither -> low) and templated text.
 `evidence_summary_node_live` is the Phase 3 Gemini upgrade (docs/plan.md
 Section 1a): Gemini writes the summary text and assesses risk_level itself —
 genuine reasoning, not a template. Used only by `build_graph(live=True)`.
+
+`evidence_summary_node_live` also invokes the agentic-RAG decision (AC-11,
+`src/rag/rag_tool.py`) right after the summary is written — the natural
+point for it, since the lookup is meant to inform the risk assessment. This
+was previously built and live-verified only as a standalone capability
+(`decide_and_lookup_typology()` was never called anywhere in `src/graph/`);
+see `docs/info.md` for why that was a real gap, not just an unused feature.
 """
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -19,6 +26,7 @@ from src.graph.state import (
     SignalCollectionResult,
 )
 from src.llm import get_llm
+from src.rag.rag_tool import decide_and_lookup_typology
 
 
 def summarize_evidence(
@@ -99,5 +107,16 @@ def evidence_summary_node_live(state: ClaimInvestigationState) -> dict:
     result = llm.invoke(
         [SystemMessage(content=_LIVE_SYSTEM_PROMPT), HumanMessage(content=user_content)]
     )
+
+    # AC-11: the model decides for itself whether a typology lookup is
+    # warranted — not gated by a Python `if` on risk_level or signal count.
+    rag_outcome = decide_and_lookup_typology(result.summary_text)
+    if rag_outcome["called_tool"]:
+        result = EvidenceSummary(
+            summary_text=result.summary_text
+            + f"\n\nRelevant fraud-typology reference: {rag_outcome['lookup_result']}",
+            risk_level=result.risk_level,
+        )
+
     update["evidence_summary"] = result
     return update

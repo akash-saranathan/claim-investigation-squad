@@ -12,6 +12,16 @@ results plus the claim's (quarantined) narrative — the model decides which
 signals are actually present, not a fixed Python rule set. Used only by
 `build_graph(live=True)`, exercised by the one-off live-verification run,
 not by the regular pytest suite (no API key needed to run `pytest`).
+
+The attempt (tool fetch + Gemini reasoning) is wrapped in the reflection /
+self-healing loop (AC-12, `src/reflection/self_healing_loop.py`) — this is
+the step that calls real external infrastructure (the MCP server process),
+so it's the most realistic place for a genuine tool failure to occur. This
+was previously built and live-verified only as a standalone capability
+(`run_with_self_healing()` was never called anywhere in `src/graph/`); see
+`docs/info.md` for why that was a real gap. If retries are exhausted, this
+falls back to the deterministic rule set (`collect_signals`) rather than
+propagating a failure — graceful degradation (NFR-07) rather than a crash.
 """
 
 import asyncio
@@ -23,6 +33,7 @@ from src.context.quarantine import quarantine_narrative
 from src.graph.state import ClaimInvestigationState, FlaggedClaim, SignalCollectionResult
 from src.llm import get_llm
 from src.mcp_client import get_mcp_tools
+from src.reflection.self_healing_loop import run_with_self_healing
 
 _HIGH_VALUE_THRESHOLD = 15000.0
 
@@ -89,8 +100,7 @@ async def _fetch_tool_results(claim: FlaggedClaim) -> dict:
     }
 
 
-def signal_collection_node_live(state: ClaimInvestigationState) -> dict:
-    claim = state.claim
+def _attempt_signal_collection(claim: FlaggedClaim) -> SignalCollectionResult:
     tool_results = asyncio.run(_fetch_tool_results(claim))
 
     user_content = (
@@ -104,7 +114,22 @@ def signal_collection_node_live(state: ClaimInvestigationState) -> dict:
     )
 
     llm = get_llm().with_structured_output(SignalCollectionResult)
-    result = llm.invoke(
+    return llm.invoke(
         [SystemMessage(content=_LIVE_SYSTEM_PROMPT), HumanMessage(content=user_content)]
     )
-    return {"signal_result": result}
+
+
+def signal_collection_node_live(state: ClaimInvestigationState) -> dict:
+    claim = state.claim
+
+    outcome = run_with_self_healing(
+        lambda: _attempt_signal_collection(claim),
+        describe_output=lambda r: r.model_dump_json(),
+        original_input=f"claim {claim.claim_id}: amount={claim.claimed_amount}, "
+        f"flagged_reason={claim.flagged_reason!r}",
+    )
+
+    if not outcome["succeeded"]:
+        return {"signal_result": collect_signals(claim)}
+
+    return {"signal_result": outcome["result"]}
