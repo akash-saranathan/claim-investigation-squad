@@ -129,6 +129,21 @@ def signal_collection_node_live(state: ClaimInvestigationState) -> dict:
         f"flagged_reason={claim.flagged_reason!r}",
     )
 
+    # Structured log of the reflection/self-healing trace (NFR-04) — the
+    # node's return value only carries signal_result onward in state, so
+    # without this the retry/confidence trace would be invisible outside
+    # the function call itself.
+    print(
+        json.dumps(
+            {
+                "node": "signal_collection_live",
+                "claim_id": claim.claim_id,
+                "self_healing_succeeded": outcome["succeeded"],
+                "self_healing_trace": outcome["trace"],
+            }
+        )
+    )
+
     if not outcome["succeeded"]:
         return {"signal_result": collect_signals(claim)}
 

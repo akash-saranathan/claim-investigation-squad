@@ -16,6 +16,8 @@ was previously built and live-verified only as a standalone capability
 see `docs/info.md` for why that was a real gap, not just an unused feature.
 """
 
+import json
+
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from src.graph.state import (
@@ -111,6 +113,20 @@ def evidence_summary_node_live(state: ClaimInvestigationState) -> dict:
     # AC-11: the model decides for itself whether a typology lookup is
     # warranted — not gated by a Python `if` on risk_level or signal count.
     rag_outcome = decide_and_lookup_typology(result.summary_text)
+
+    # Structured log of the RAG decision (NFR-04) — otherwise this decision
+    # is invisible outside the function call once folded into summary_text.
+    print(
+        json.dumps(
+            {
+                "node": "evidence_summary_live",
+                "claim_id": state.claim.claim_id,
+                "rag_called_tool": rag_outcome["called_tool"],
+                "rag_tool_call_args": rag_outcome.get("tool_call_args"),
+            }
+        )
+    )
+
     if rag_outcome["called_tool"]:
         result = EvidenceSummary(
             summary_text=result.summary_text
