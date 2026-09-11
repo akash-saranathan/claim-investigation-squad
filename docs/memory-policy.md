@@ -48,3 +48,26 @@ low-risk clearance note gets a low one). The exact scoring rule for each
 call site is documented at the call site, not centrally, since what counts
 as "important" differs between a signal-collection finding and a referral
 decision.
+
+## LangMem's role — read-only insights, not the write/store path
+
+`langmem` is in the approved stack (`docs/ref_doc.md` Section 4) but does
+**not** back any of the tiers above. It was investigated for that role
+first — LangMem's search/store-facing utilities
+(`create_search_memory_tool`, `create_memory_store_manager`,
+`ReflectionExecutor`) all require a `langgraph.store.base.BaseStore`, which
+has no Chroma-backed implementation available, and adapting one would mean
+writing a full custom storage adapter — more invasive than it's worth for
+what AC-06/07/08 actually require, and it would risk needing to
+re-verify their already-closed evidence.
+
+Instead, LangMem is used for exactly one thing: `src/memory/
+langmem_insights.py` wraps `langmem.create_memory_manager()` — a
+standalone extraction pipeline with no store dependency at all — to power
+the Streamlit UI's "Memory Insights (LangMem)" panel. Given a completed
+investigation, it returns what an LLM considers worth remembering, in its
+own words — separate from, and never written to, the real long-term store
+above. This is illustrative and read-only: `write_fact()`, the eviction
+policy, and cross-session persistence are entirely untouched, unaware this
+feature exists. It costs one Gemini call per investigation, only when a
+user explicitly clicks "Extract insights" — never triggered automatically.
