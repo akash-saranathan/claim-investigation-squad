@@ -3,8 +3,8 @@
 Multi-agent claim investigation system built on LangGraph, with a custom
 MCP tool server, engineered context, tiered memory, and an agentic-RAG
 fraud-typology lookup. See `docs/business-case.md` for the problem
-statement and `docs/plan.md` for the full build plan and AC/NFR
-traceability.
+statement and `docs/acceptance-criteria.md` for the acceptance criteria and
+their evidence.
 
 ## Quick start
 
@@ -45,8 +45,11 @@ python -m src.interface.cli sample_claims/claim_001_strong_indicator.json --live
 
 ### Secondary UI
 
-A Streamlit interface over the same graph shows the routing path taken and
-lets you search long-term memory:
+A Streamlit interface over the same graph shows the routing path taken,
+lets you search long-term memory, and (after a `--live` run) offers a
+read-only "Memory Insights" panel powered by LangMem's
+`create_memory_manager` — separate from, and never written to, the real
+memory store:
 
 ```
 streamlit run src/interface/streamlit_app.py
@@ -61,7 +64,7 @@ mandatory reproducibility path and works standalone without it.
 python -m pytest tests/
 ```
 
-All 65 tests are deterministic and free — none of them make a live Gemini
+All 72 tests are deterministic and free — none of them make a live Gemini
 call (the default graph is used throughout), so the suite runs the same way
 with or without `GEMINI_API_KEY` configured.
 
@@ -88,14 +91,14 @@ with or without `GEMINI_API_KEY` configured.
 
 Every node has two implementations: a deterministic default (fast, free, no
 API key — what the CLI and test suite use unless `--live` is passed) and a
-live Gemini-backed variant (`*_node_live`, used by `--live`). See
-`docs/plan.md` Section 1a for exactly which nodes are which and why.
+live Gemini-backed variant (`*_node_live`, used by `--live`). `supervisor`
+and its routing function stay deterministic in both modes — routing between
+nodes is plumbing, not reasoning, so there's no `_live` variant of it.
 
 ## Documentation
 
 - `docs/business-case.md` — problem, actors, scope, success metrics
 - `docs/acceptance-criteria.md` — every AC-NN in testable form with its evidence
-- `docs/plan.md` — the full 5-phase build plan and AC/NFR/rubric traceability
 - `docs/single-vs-multi-agent.md` — why a supervisor + workers, why LangGraph
 - `docs/agent-pattern-rationale.md` — the supervisor-router pattern
 - `docs/context-engineering.md`, `docs/memory-policy.md`,
