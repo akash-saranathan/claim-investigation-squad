@@ -249,6 +249,20 @@ rubric benefit; nothing in AC-02/AC-03 requires it.
   well-grounded one (scored 0.95). See
   `evidence/phase4_reflection_trace.md`.
 
+**Post-Phase-5 fix: both were wired into the actual graph.** The two
+capabilities above were built and live-verified, but — discovered while
+investigating AC-06's analogous memory-wiring gap during Phase 5 —
+`decide_and_lookup_typology()` and `run_with_self_healing()` were never
+called anywhere in `src/graph/`. Fixed by extending `evidence_summary_node_
+live` (calls the RAG decision after writing the summary) and
+`signal_collection_node_live` (wraps its tool-call/reasoning step in the
+self-healing loop, with a deterministic fallback on exhausted retries). Adds
+~2 Gemini calls per claim in `--live` mode (estimated before starting,
+confirmed accurate: ~4 -> ~6 per claim); `live=False` (the `pytest`/CLI
+default) is unaffected. Verified against the actual CLI for `claim_001` and
+`claim_003` — see `evidence/phase4_pipeline_verification.md` and
+`docs/info.md` for the full account.
+
 ---
 
 ## 2. Deviations From the Proposed Breakdown

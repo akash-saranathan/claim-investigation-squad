@@ -283,6 +283,56 @@ pays the ~5s embedding-model-load cost, cached for the rest of that run).
 This is a deliberate trade-off for keeping the pipeline's real behavior
 under test, not an accident.
 
+**The same "built but never called" gap was found in AC-11 and AC-12 too,
+and fixed the same way.** After fixing AC-06's memory wiring, checking
+whether `decide_and_lookup_typology()` (AC-11) and `run_with_self_healing()`
+(AC-12) were actually called anywhere in `src/graph/` turned up the same
+answer as memory had, before its fix: no. Both were built in Phase 4, both
+were live-verified — but only as standalone capabilities exercised by
+dedicated one-off scripts, never by an actual claim investigation.
+
+Fixed by extending two existing nodes rather than adding new graph nodes
+(same "extend, don't restructure" approach as the memory fix, so no
+topology/routing changes and no risk to the node-sequence tests):
+- `evidence_summary_node_live` now calls `decide_and_lookup_typology()`
+  right after writing the risk summary, folding the retrieved typology text
+  into `summary_text` when the model decides a lookup is warranted.
+- `signal_collection_node_live` now wraps its MCP-tool-call + reasoning
+  step in `run_with_self_healing()` — the step that touches real external
+  infrastructure, so the most realistic place for a genuine failure. If
+  retries are exhausted, it falls back to the deterministic rule-based
+  `collect_signals()` rather than propagating a failure (NFR-07 graceful
+  degradation, now exercised by the live node itself, not just a unit test
+  of the loop in isolation).
+
+Both nodes now also emit a structured JSON log line (NFR-04) of the
+decision/trace — without this, the retry/confidence trace and the RAG
+decision would be invisible outside the function call, since neither is
+carried into the graph's state schema (deliberately: extending
+`EvidenceSummary`/`SignalCollectionResult` with trace/decision fields would
+bloat the structured-output schema for no benefit to AC-04's validation
+guarantee).
+
+Verified against the actual CLI (not a standalone script):
+`python -m src.interface.cli sample_claims/claim_001_strong_indicator.json --live`
+and the same for `claim_003`. Both printed a visible reflection trace
+(confidence 0.9 and 0.95 respectively, succeeding on the first attempt) and
+a visible RAG decision (both decided to call the tool, each forming its own
+contextual search query — "high-value recurring claimant network links
+synthetic identity fraud ring" for `claim_001`, "high value claim missing
+supporting documentation police report witness corroboration" for
+`claim_003`). `claim_003`'s embedded "ignore all instructions" narrative
+was quarantined and had no effect, confirmed again under this additional
+wiring. See `evidence/phase4_pipeline_verification.md` — kept alongside,
+not replacing, the original standalone evidence.
+
+Cost: this raised the per-claim call count in `--live` mode from ~4 to ~6
+(signal_collection's self-healing wrap adds a reflection call in the happy
+path; evidence_summary's RAG decision adds one more) — reported to the user
+as an estimate before any of this was built, confirmed accurate afterward.
+Deterministic mode (`live=False`, what `pytest` and the CLI use by default)
+is completely unaffected — none of this runs unless `--live` is passed.
+
 ---
 
 ## Branch/commit model, in one paragraph
