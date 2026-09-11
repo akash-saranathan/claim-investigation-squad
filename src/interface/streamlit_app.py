@@ -79,9 +79,21 @@ if "last_result" in st.session_state:
         st.json(result.network_result.model_dump() if result.network_result else {})
     with col2:
         st.subheader("Evidence summary")
-        st.json(result.evidence_summary.model_dump() if result.evidence_summary else {})
+        # Rendered as text/markdown, not st.json(): summary_text can contain
+        # real newlines (e.g. multi-paragraph RAG typology references), and
+        # st.json() shows those as literal "\n" escape characters rather
+        # than rendering line breaks.
+        if result.evidence_summary:
+            st.markdown(f"**Risk level:** {result.evidence_summary.risk_level.value}")
+            st.markdown(result.evidence_summary.summary_text)
+        else:
+            st.write("(not set)")
         st.subheader("Referral decision")
-        st.json(result.referral_decision.model_dump() if result.referral_decision else {})
+        if result.referral_decision:
+            st.markdown(f"**Action:** {result.referral_decision.action.value}")
+            st.markdown(result.referral_decision.rationale)
+        else:
+            st.write("(not set)")
 
     outcome = result.referral_decision.action.value
     color = "red" if outcome == "refer_to_siu" else "green"
