@@ -99,6 +99,10 @@ with or without `GEMINI_API_KEY` configured.
   across nodes, to compare against the graph above. See
   `docs/single-vs-multi-agent.md` and
   `evidence/gth_single_vs_multi_comparison.md`.
+- **A2A demonstration** (`a2a_demo/`, optional bonus beyond what's
+  required): a standalone "Referral Recommendation Agent" served over the
+  real A2A protocol, independent from the graph above. Run with
+  `python -m a2a_demo.run_demo`. See `evidence/gth_a2a_demonstration.md`.
 
 Every node has two implementations: a deterministic default (fast, free, no
 API key — what the CLI and test suite use unless `--live` is passed) and a
@@ -116,5 +120,6 @@ nodes is plumbing, not reasoning, so there's no `_live` variant of it.
 - `docs/context-engineering.md`, `docs/memory-policy.md`,
   `docs/mcp-integration-decision.md` — design rationale for each subsystem
 - `evidence/` — committed run transcripts, tool-call logs, and
-  live-verification traces, including `gth_second_mcp_server.md` and
-  `gth_single_vs_multi_comparison.md` for the two Good-to-Have write-ups
+  live-verification traces, including `gth_second_mcp_server.md`,
+  `gth_single_vs_multi_comparison.md`, and `gth_a2a_demonstration.md` for
+  the Good-to-Have and bonus write-ups

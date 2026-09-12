@@ -248,6 +248,19 @@ per Section 8, they are not part of the 100 base marks.
   Good-to-Have work). Completes `docs/ref_doc.md` Section 8.2 in full (all
   5 items now delivered across Phases 5 and 6).
 
+**Bonus, beyond what Section 8.2 requires — A2A demonstration.** Section
+8.2's bullet reads "a second MCP server ... **or** an A2A demonstration" —
+already satisfied above by `policy_mcp_server/` alone. `a2a_demo/` builds
+the A2A alternative anyway, as purely additive extra work: a standalone
+"Referral Recommendation Agent" served over the real A2A protocol (agent
+card discovery + JSON-RPC message send, via the official `a2a-sdk`), with
+its own client role and a live-verified end-to-end run.
+`tests/test_a2a_demo.py` adds 5 more tests. One real bug was found on the
+first live attempt (a Gemini response shape not accounted for) and fixed —
+see `evidence/gth_a2a_demonstration.md` for the full transcript and bug
+writeup. Nothing outside `a2a_demo/`, `tests/test_a2a_demo.py`, this
+evidence file, and one new pinned line in `requirements.txt` was touched.
+
 ---
 
 ## 1a. LLM Integration Requirements (Gemini)
@@ -447,6 +460,12 @@ mcp_proj/
 ├── policy_mcp_server/
 │   ├── data.py                            Phase 6 — synthetic policy data
 │   └── server.py                          Phase 6 — Good-to-Have #2 (second MCP server)
+├── a2a_demo/
+│   ├── agent_card.py                      Phase 6 — bonus, beyond Section 8.2 (A2A demonstration)
+│   ├── executor.py                        Phase 6 — bonus
+│   ├── server.py                          Phase 6 — bonus
+│   ├── client.py                          Phase 6 — bonus
+│   └── run_demo.py                        Phase 6 — bonus, live-verification entry point
 ├── data/
 │   └── fraud_typology_corpus/             Phase 4 — synthetic RAG source docs
 ├── sample_claims/
@@ -459,7 +478,8 @@ mcp_proj/
 │   ├── phase4_reflection_trace.md         Phase 4
 │   ├── phase5_full_run_log.json           Phase 5
 │   ├── gth_second_mcp_server.md           Phase 6
-│   └── gth_single_vs_multi_comparison.md  Phase 6
+│   ├── gth_single_vs_multi_comparison.md  Phase 6
+│   └── gth_a2a_demonstration.md           Phase 6 — bonus, beyond Section 8.2
 └── tests/
     ├── test_state.py                      Phase 2 — AC-01
     ├── test_routing.py                    Phase 2 — AC-03
@@ -474,7 +494,8 @@ mcp_proj/
     ├── test_reflection_loop.py            Phase 4 — AC-12
     ├── test_policy_mcp_server.py          Phase 6 — Good-to-Have #2
     ├── test_link_analysis.py              Phase 6 — Good-to-Have #4
-    └── test_single_agent.py               Phase 6 — Good-to-Have #1
+    ├── test_single_agent.py               Phase 6 — Good-to-Have #1
+    └── test_a2a_demo.py                   Phase 6 — bonus, beyond Section 8.2
 ```
 
 ---
@@ -489,6 +510,7 @@ mcp_proj/
 | 4 | `evidence/phase4_rag_decision_trace.md`, `evidence/phase4_reflection_trace.md`, `tests/test_rag_tool_invocation.py`, `tests/test_reflection_loop.py` |
 | 5 | `README.md`, `.env.example`, `evidence/phase5_full_run_log.json`, finalized `docs/acceptance-criteria.md` |
 | 6 (Good-to-Have) | `evidence/gth_second_mcp_server.md`, `evidence/gth_single_vs_multi_comparison.md`, `tests/test_policy_mcp_server.py`, `tests/test_link_analysis.py`, `tests/test_single_agent.py`, `docs/single-vs-multi-agent.md` Section 3 |
+| 6 (bonus, beyond Section 8.2) | `evidence/gth_a2a_demonstration.md`, `tests/test_a2a_demo.py` |
 
 ---
 

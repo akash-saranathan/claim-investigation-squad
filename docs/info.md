@@ -424,6 +424,48 @@ No changes were made to any mandatory AC, NFR, or rubric-scored file in this
 phase — every file above is additive, and the full `pytest` suite (84 tests
 after this phase, up from 72) stays green throughout.
 
+**Bonus, beyond what Section 8.2 actually requires: an A2A demonstration
+too.** The Good-to-Have bullet reads "second MCP server ... **or** an A2A
+demonstration" — already fully satisfied above by `policy_mcp_server/`
+alone. Purely as extra, optional work (there was time and interest to do
+it), `a2a_demo/` builds the A2A alternative as well:
+
+| File | What it contains |
+| --- | --- |
+| `a2a_demo/agent_card.py` | The A2A "agent card" — describes a brand-new, standalone "Referral Recommendation Agent" and its one skill. |
+| `a2a_demo/executor.py` | The agent's real logic: reads an incoming claim's evidence, makes one genuine Gemini call recommending whether it warrants escalation beyond a standard SIU referral. |
+| `a2a_demo/server.py` | Serves the agent as its own local HTTP process (`127.0.0.1:9997`) using the official `a2a-sdk`. |
+| `a2a_demo/client.py` | A second, independent client role — discovers the agent's card, then sends it one real task. |
+| `a2a_demo/run_demo.py` | Starts the server, sends one claim through the client, prints the full transcript — `python -m a2a_demo.run_demo`. |
+| `tests/test_a2a_demo.py` | 5 tests, all passing, all free — the real A2A server app exercised through Starlette's `TestClient`, with only the Gemini call mocked. |
+
+This is entirely separate from `src/graph/`: a genuinely different,
+independently-addressable agent talking over HTTP via the A2A protocol
+(agent-card discovery + JSON-RPC message send), not a Python function call
+or an MCP tool. Nothing in `src/graph/`, `mcp_server/`, `src/memory/`,
+`src/context/`, `src/rag/`, `src/reflection/`, `policy_mcp_server/`,
+`src/single_agent/`, `src/analysis/`, or any pre-existing test file was
+touched to build this — the only pre-existing file changed at all is
+`requirements.txt`, which gained one new pinned line (`a2a-sdk==0.3.26`).
+
+**A real bug found on the first live attempt.** The Gemini call itself
+succeeded, but the code crashed immediately afterward: `response.content`
+came back as a list of content blocks instead of a plain string — a shape
+`langchain-google-genai` can actually return that the first version of
+`a2a_demo/executor.py` didn't handle, and the A2A library's
+`new_agent_text_message()` requires a plain string. So the first real call
+was genuinely spent before the bug surfaced. Fixed by adding a small
+`_extract_text()` helper that flattens either shape; re-verified with a
+second real call, which produced a correct, well-reasoned recommendation.
+Total: 2 real Gemini calls for this bonus item (estimated at 1 before
+starting; the bug found mid-verification raised it to 2, reported here
+honestly rather than left out). Full write-up:
+`evidence/gth_a2a_demonstration.md`.
+
+The full test suite is 89 tests after this addition (84 from the rest of
+Phase 6, plus these 5) — all passing, zero regressions to the pre-existing
+84.
+
 ---
 
 ## Branch/commit model, in one paragraph
