@@ -261,6 +261,18 @@ see `evidence/gth_a2a_demonstration.md` for the full transcript and bug
 writeup. Nothing outside `a2a_demo/`, `tests/test_a2a_demo.py`, this
 evidence file, and one new pinned line in `requirements.txt` was touched.
 
+A follow-up added a button for this demo to `src/interface/streamlit_app.py`
+itself (lazily starts the agent once per session, sends the current
+investigation's evidence, shows the response) — live-verified with a real
+click. Testing it surfaced a real, pre-existing Streamlit bug (not
+introduced by this addition): output shown inside one `st.button()` block
+disappeared after clicking a different button, since Streamlit reruns the
+whole script per interaction and nothing was cached. Fixed by storing both
+the LangMem insights and the A2A recommendation in `st.session_state` and
+rendering them unconditionally, clearing that cache whenever a new
+investigation runs. See `docs/info.md`'s Phase 6 section for the full
+writeup.
+
 ---
 
 ## 1a. LLM Integration Requirements (Gemini)

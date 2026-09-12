@@ -466,6 +466,29 @@ The full test suite is 89 tests after this addition (84 from the rest of
 Phase 6, plus these 5) — all passing, zero regressions to the pre-existing
 84.
 
+**A UI button for the A2A demo, and a real Streamlit bug found while
+adding it.** `src/interface/streamlit_app.py` gained an "A2A
+Demonstration" section next to the existing Memory Insights panel — a
+button that lazily starts the Referral Recommendation Agent (once per
+session) and sends it the current investigation's evidence, live-verified
+with a real click that returned a correct recommendation.
+
+Testing that click surfaced a real, pre-existing bug in the *Memory
+Insights* section (not something this addition introduced, but the same
+underlying issue): Streamlit reruns the whole script on every interaction,
+and `st.button(...)` only evaluates `True` on the exact rerun where that
+specific button was clicked. The LangMem insights were only ever printed
+inside that button's `if` block, so clicking any *other* button afterward
+(including the new A2A one) made the previously-shown insights disappear —
+not because anything failed, but because nothing was stored anywhere to
+redraw them on the next rerun. Fixed by caching both the LangMem insights
+and the A2A recommendation in `st.session_state` and rendering them
+unconditionally, the same pattern the main investigation result already
+used — and clearing that cached state whenever a new investigation runs,
+so a stale result from a previous claim can't linger. Live-verified: after
+this fix, clicking the A2A button no longer erases the LangMem output
+shown earlier. Full suite: 89/89 passing throughout.
+
 ---
 
 ## Branch/commit model, in one paragraph
