@@ -19,6 +19,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent))
 
 import streamlit as st
 
+from src.analysis.link_analysis import find_shared_entities
 from src.graph.build_graph import build_graph
 from src.graph.state import ClaimInvestigationState, ClaimNarrative, FlaggedClaim
 from src.memory.langmem_insights import extract_insights
@@ -127,3 +128,19 @@ try:
             st.sidebar.write(f"- {fact['text'][:100]}...")
 except Exception as exc:  # pragma: no cover - UI-only degradation path
     st.sidebar.caption(f"Memory store not available yet: {exc}")
+
+st.divider()
+st.subheader("Cross-Claim Link Analysis")
+st.caption(
+    "Good-to-Have (docs/ref_doc.md Section 8.2) — distinct from the "
+    "per-claim Network analysis above: this looks across every claim we "
+    "know about (all of sample_claims/ plus the synthetic claim-history "
+    "records) for entities connected to more than one claim. Local and "
+    "deterministic, no API key needed."
+)
+shared_entities = find_shared_entities()
+if shared_entities:
+    for entity, claim_ids in shared_entities.items():
+        st.write(f"**{entity}** appears across {len(claim_ids)} claims: {', '.join(claim_ids)}")
+else:
+    st.write("No entity currently appears across more than one claim.")
