@@ -132,11 +132,9 @@ except Exception as exc:  # pragma: no cover - UI-only degradation path
 st.divider()
 st.subheader("Cross-Claim Link Analysis")
 st.caption(
-    "Good-to-Have (docs/ref_doc.md Section 8.2) — distinct from the "
-    "per-claim Network analysis above: this looks across every claim we "
-    "know about (all of sample_claims/ plus the synthetic claim-history "
-    "records) for entities connected to more than one claim. Local and "
-    "deterministic, no API key needed."
+    "Distinct from the per-claim Network analysis above: this looks "
+    "across every claim on record for entities connected to more than "
+    "one claim. Runs locally, no API key needed."
 )
 shared_entities = find_shared_entities()
 if shared_entities:
