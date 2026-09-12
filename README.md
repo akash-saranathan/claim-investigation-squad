@@ -2,9 +2,7 @@
 
 Multi-agent claim investigation system built on LangGraph, with a custom
 MCP tool server, engineered context, tiered memory, and an agentic-RAG
-fraud-typology lookup. See `docs/business-case.md` for the problem
-statement and `docs/acceptance-criteria.md` for the acceptance criteria and
-their evidence.
+fraud-typology lookup.
 
 ## Quick start
 
@@ -56,7 +54,8 @@ streamlit run src/interface/streamlit_app.py
 ```
 
 This is a secondary, optional interface — the CLI above is the primary,
-mandatory reproducibility path and works standalone without it.
+mandatory reproducibility path and works standalone without it. A few
+screenshots of this UI are in `docs/snippets/`.
 
 ## Running the test suite
 
@@ -64,8 +63,8 @@ mandatory reproducibility path and works standalone without it.
 python -m pytest tests/
 ```
 
-All 84 tests are deterministic and free — none of them make a live Gemini
-call (the default graph is used throughout), so the suite runs the same way
+The test suite is deterministic and free — none of the tests make a live
+Gemini call (the default graph is used throughout), so it runs the same way
 with or without `GEMINI_API_KEY` configured.
 
 ## Architecture summary
