@@ -128,7 +128,10 @@ def test_signal_collection_live_wiring_invokes_self_healing_loop(monkeypatch):
     def fake_run_with_self_healing(attempt_fn, describe_output, original_input):
         calls.append(original_input)
         return {
-            "result": SignalCollectionResult(fraud_signals=["mocked"], matched_fraud_rules=["mocked_rule"]),
+            "result": (
+                {"fraud_rules": {}, "claim_history": {}, "policy_details": {}},
+                SignalCollectionResult(fraud_signals=["mocked"], matched_fraud_rules=["mocked_rule"]),
+            ),
             "succeeded": True,
             "trace": [],
             "last_error": None,

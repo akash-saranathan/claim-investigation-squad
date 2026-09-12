@@ -115,7 +115,7 @@ async def _fetch_tool_results(claim: FlaggedClaim) -> dict:
     }
 
 
-def _attempt_signal_collection(claim: FlaggedClaim) -> SignalCollectionResult:
+def _attempt_signal_collection(claim: FlaggedClaim) -> tuple[dict, SignalCollectionResult]:
     tool_results = asyncio.run(_fetch_tool_results(claim))
 
     user_content = (
@@ -132,18 +132,30 @@ def _attempt_signal_collection(claim: FlaggedClaim) -> SignalCollectionResult:
     )
 
     llm = get_llm().with_structured_output(SignalCollectionResult)
-    return llm.invoke(
+    result = llm.invoke(
         [SystemMessage(content=_LIVE_SYSTEM_PROMPT), HumanMessage(content=user_content)]
     )
+    return tool_results, result
 
 
 def signal_collection_node_live(state: ClaimInvestigationState) -> dict:
     claim = state.claim
 
+    def describe(attempt_output: tuple[dict, SignalCollectionResult]) -> str:
+        # Includes the actual tool results, not just the produced signal
+        # result — otherwise reflect_on_output has no way to verify a
+        # signal is genuinely grounded in tool data (e.g. a policy start
+        # date from get_policy_details) rather than invented, and can only
+        # judge the claim fields it already had, which understates its
+        # confidence in anything the tools alone revealed.
+        tool_results, signal_result = attempt_output
+        return json.dumps({"tool_results": tool_results, "signal_result": signal_result.model_dump()})
+
     outcome = run_with_self_healing(
         lambda: _attempt_signal_collection(claim),
-        describe_output=lambda r: r.model_dump_json(),
+        describe_output=describe,
         original_input=f"claim {claim.claim_id}: amount={claim.claimed_amount}, "
+        f"incident_date={claim.incident_date!r}, policy_number={claim.policy_number!r}, "
         f"flagged_reason={claim.flagged_reason!r}",
     )
 
@@ -165,4 +177,5 @@ def signal_collection_node_live(state: ClaimInvestigationState) -> dict:
     if not outcome["succeeded"]:
         return {"signal_result": collect_signals(claim)}
 
-    return {"signal_result": outcome["result"]}
+    _tool_results, signal_result = outcome["result"]
+    return {"signal_result": signal_result}
