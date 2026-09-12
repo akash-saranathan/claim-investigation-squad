@@ -19,6 +19,25 @@ def test_adapter_exposes_the_servers_tools_as_langchain_tools():
     assert {"claim_history", "fraud_rules", "entity_lookup"}.issubset(tool_names)
 
 
+def test_adapter_exposes_the_second_servers_policy_tool_too():
+    """Good-to-Have (Section 8.2): the second, SQLite-backed MCP server's
+    tool is reachable through the same shared multi-server client."""
+    tools = asyncio.run(get_mcp_tools())
+    tool_names = {t.name for t in tools}
+    assert "get_policy_details" in tool_names
+
+
+def test_adapter_can_invoke_get_policy_details_tool():
+    async def body():
+        tools = await get_mcp_tools()
+        get_policy_details = next(t for t in tools if t.name == "get_policy_details")
+        return await get_policy_details.ainvoke({"policy_number": "POL-SYN-77890"})
+
+    result = asyncio.run(body())
+    payload = json.loads(result[0]["text"])
+    assert payload["policy_start_date"] == "2026-07-20"
+
+
 def test_adapter_can_invoke_entity_lookup_tool():
     async def body():
         tools = await get_mcp_tools()
