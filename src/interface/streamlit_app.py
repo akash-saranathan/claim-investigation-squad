@@ -117,6 +117,51 @@ if "last_result" in st.session_state:
             except RuntimeError as exc:
                 st.error(str(exc))
 
+    st.divider()
+    st.subheader("A2A Demonstration")
+    st.caption(
+        "Sends this investigation's evidence to a separate agent (the "
+        "Referral Recommendation Agent), reached over the A2A protocol "
+        "rather than a direct function call, and shows its response "
+        "(requires GEMINI_API_KEY)."
+    )
+    if st.button("Get referral recommendation via A2A"):
+        if not result.evidence_summary:
+            st.warning("No evidence summary available for this investigation.")
+        else:
+            with st.spinner("Starting A2A agent and sending request..."):
+                try:
+                    import asyncio
+                    import threading
+                    import time
+
+                    import uvicorn
+
+                    from a2a_demo.agent_card import AGENT_HOST, AGENT_PORT
+                    from a2a_demo.client import get_referral_recommendation
+                    from a2a_demo.server import build_app
+
+                    # Started once per Streamlit session, not on every
+                    # click/rerun — a second uvicorn.Server on the same
+                    # port would fail to bind.
+                    if not st.session_state.get("a2a_server_started"):
+                        config = uvicorn.Config(
+                            build_app(), host=AGENT_HOST, port=AGENT_PORT, log_level="warning"
+                        )
+                        a2a_server = uvicorn.Server(config)
+                        threading.Thread(target=a2a_server.run, daemon=True).start()
+                        time.sleep(2)
+                        st.session_state["a2a_server_started"] = True
+
+                    evidence_text = (
+                        f"risk_level={result.evidence_summary.risk_level.value}; "
+                        f"summary={result.evidence_summary.summary_text}"
+                    )
+                    recommendation = asyncio.run(get_referral_recommendation(evidence_text))
+                    st.write(recommendation)
+                except Exception as exc:
+                    st.error(str(exc))
+
 st.sidebar.divider()
 st.sidebar.subheader("Memory state")
 try:
