@@ -64,6 +64,10 @@ if st.sidebar.button("Run investigation"):
     result = ClaimInvestigationState.model_validate(accumulated)
     st.session_state["last_result"] = result
     st.session_state["last_nodes_visited"] = nodes_visited
+    # A new investigation invalidates any insights/recommendation computed
+    # for the previous claim — drop them so they don't linger on screen.
+    for key in ("last_insights", "last_insights_error", "last_a2a_recommendation", "last_a2a_error"):
+        st.session_state.pop(key, None)
 
 if "last_result" in st.session_state:
     result = st.session_state["last_result"]
@@ -111,11 +115,21 @@ if "last_result" in st.session_state:
     if st.button("Extract insights for this investigation"):
         with st.spinner("Extracting insights via LangMem..."):
             try:
-                insights = extract_insights(result)
-                for insight in insights:
-                    st.write(f"- {insight['content']}")
+                st.session_state["last_insights"] = extract_insights(result)
+                st.session_state.pop("last_insights_error", None)
             except RuntimeError as exc:
-                st.error(str(exc))
+                st.session_state["last_insights_error"] = str(exc)
+                st.session_state.pop("last_insights", None)
+
+    # Rendered unconditionally (not inside the button's if-block) so the
+    # result stays visible across later reruns — e.g. clicking the A2A
+    # button below triggers a full script rerun too, and st.button() only
+    # evaluates True on the run where it was actually clicked.
+    if "last_insights" in st.session_state:
+        for insight in st.session_state["last_insights"]:
+            st.write(f"- {insight['content']}")
+    if "last_insights_error" in st.session_state:
+        st.error(st.session_state["last_insights_error"])
 
     st.divider()
     st.subheader("A2A Demonstration")
@@ -158,9 +172,18 @@ if "last_result" in st.session_state:
                         f"summary={result.evidence_summary.summary_text}"
                     )
                     recommendation = asyncio.run(get_referral_recommendation(evidence_text))
-                    st.write(recommendation)
+                    st.session_state["last_a2a_recommendation"] = recommendation
+                    st.session_state.pop("last_a2a_error", None)
                 except Exception as exc:
-                    st.error(str(exc))
+                    st.session_state["last_a2a_error"] = str(exc)
+                    st.session_state.pop("last_a2a_recommendation", None)
+
+    # Same reasoning as the LangMem insights above: render unconditionally
+    # so it survives later reruns instead of disappearing on the next click.
+    if "last_a2a_recommendation" in st.session_state:
+        st.write(st.session_state["last_a2a_recommendation"])
+    if "last_a2a_error" in st.session_state:
+        st.error(st.session_state["last_a2a_error"])
 
 st.sidebar.divider()
 st.sidebar.subheader("Memory state")
