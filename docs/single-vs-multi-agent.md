@@ -52,6 +52,26 @@ because its crew/task abstraction is oriented around role-played agents
 handing off natural-language task descriptions, whereas this project's
 priority is typed state and structured validation at every handoff boundary —
 LangGraph's explicit graph and state-schema model fits that requirement more
-directly. A CrewAI-based single-agent or alternative-topology comparison run
-is listed as a Good-to-Have (`docs/ref_doc.md` Section 8.2) rather than part
-of the mandatory build.
+directly.
+
+## 3. Good-to-Have: single-vs-multi comparison run (`docs/ref_doc.md` Section 8.2)
+
+The comparison above was originally an argued design decision. It is now
+also backed by a real run: `src/single_agent/investigate.py` gives one
+LangGraph `create_react_agent` every MCP tool the multi-agent pipeline
+splits across its four workers, and lets it decide on its own which to
+call. Rather than CrewAI, this reuses the same LangGraph/Gemini stack for a
+controlled comparison — the variable under test is topology (one agent vs.
+supervisor + workers), not framework.
+
+Live-verified against `claim_001` and `claim_003` (see
+`evidence/gth_single_vs_multi_comparison.md` for full transcripts): both
+variants reached the same referral outcome, but the single-agent variant's
+`claim_003` result was missing the rapid-policy-to-claim-interval signal
+that the multi-agent pipeline's dedicated signal-collection step always
+checks for, because that step doesn't depend on one general agent
+remembering to look — it just always calls `get_policy_details`. This is
+the concrete evidence for the argument made in Section 1: splitting
+responsibilities across workers with a fixed tool-call contract per step is
+more reliable than trusting a single agent's own judgment about which
+available tools are relevant to a given claim.

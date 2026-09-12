@@ -1,3 +1,5 @@
+ou 
+
 # Project Understanding Guide
 
 This is a plain-language walkthrough of the project — what each phase does, what
@@ -21,14 +23,14 @@ concrete to build against and be checked against.
 
 **Files created and what each covers:**
 
-| File | What it contains |
-|---|---|
-| `docs/business-case.md` | The problem (fraud team triages flagged claims manually, too slowly), who's involved (investigator, supervisor agent, four worker agents, SIU), what's in/out of scope, and how success is measured. |
-| `docs/acceptance-criteria.md` | Each of the twelve Acceptance Criteria (AC-01–AC-12) from the reference doc, restated as a concrete check ("given X, the system must do Y, proven by artifact Z"), with which phase will build it and which file will prove it. |
-| `docs/single-vs-multi-agent.md` | Why this project uses several specialized worker agents behind a supervisor instead of one agent doing everything, and why LangGraph specifically (not CrewAI) is the framework. |
-| `sample_claims/*.json` | Three synthetic (fake, made-up) flagged insurance claims used to exercise the graph in every later phase: one with a strong fraud indicator (should get referred to SIU), one low-risk (should get cleared), and one whose narrative text contains a fake "ignore all instructions" string — planted on purpose so Phase 3's context-quarantine work has something real to defend against. |
-| `requirements.txt` | The full list of approved Python packages this project is allowed to use (LangGraph, MCP SDK, Chroma, etc.) — seeded here, actually installed into the venv when Phase 2 starts writing code. |
-| `plan.md` | The master build plan: 5 phases, each phase's deliverables, and a table proving every AC, every NFR, and every one of the 22 rubric-scored items is covered exactly once, by which file. |
+| File                              | What it contains                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/business-case.md`         | The problem (fraud team triages flagged claims manually, too slowly), who's involved (investigator, supervisor agent, four worker agents, SIU), what's in/out of scope, and how success is measured.                                                                                                                                                                                        |
+| `docs/acceptance-criteria.md`   | Each of the twelve Acceptance Criteria (AC-01–AC-12) from the reference doc, restated as a concrete check ("given X, the system must do Y, proven by artifact Z"), with which phase will build it and which file will prove it.                                                                                                                                                            |
+| `docs/single-vs-multi-agent.md` | Why this project uses several specialized worker agents behind a supervisor instead of one agent doing everything, and why LangGraph specifically (not CrewAI) is the framework.                                                                                                                                                                                                            |
+| `sample_claims/*.json`          | Three synthetic (fake, made-up) flagged insurance claims used to exercise the graph in every later phase: one with a strong fraud indicator (should get referred to SIU), one low-risk (should get cleared), and one whose narrative text contains a fake "ignore all instructions" string — planted on purpose so Phase 3's context-quarantine work has something real to defend against. |
+| `requirements.txt`              | The full list of approved Python packages this project is allowed to use (LangGraph, MCP SDK, Chroma, etc.) — seeded here, actually installed into the venv when Phase 2 starts writing code.                                                                                                                                                                                              |
+| `plan.md`                       | The master build plan: 5 phases, each phase's deliverables, and a table proving every AC, every NFR, and every one of the 22 rubric-scored items is covered exactly once, by which file.                                                                                                                                                                                                    |
 
 **What Phase 1 satisfies:** the "Business & Requirements" rubric category (10
 of 100 marks) in full, plus NFR-05 (synthetic data only) and NFR-06
@@ -47,22 +49,23 @@ the ability to pause/resume an investigation.
 
 **Files created and what each covers:**
 
-| File | What it contains |
-|---|---|
-| `pyproject.toml` | One-line pytest config so tests can `import` project code from the repo root regardless of which folder pytest is run from. |
-| `src/graph/state.py` | The typed "state" object (AC-01) — the single structured record passed from node to node. Defines the claim itself, its (untrusted) narrative text, and slots for each worker's output. |
-| `src/graph/workers/signal_collection.py` | Deterministic rule-based fraud-signal check (high claim value, repeat-entity wording, missing documentation) — a Phase 2 stand-in for the MCP `fraud_rules`/`claim_history` tools that land in Phase 3. |
-| `src/graph/workers/network_analysis.py` | A small embedded synthetic entity-link table (standing in for the MCP `entity_lookup` tool) that flags whether a claimant shares links with prior claims. |
-| `src/graph/workers/evidence_summary.py` | Combines the two workers above into a risk level (low/medium/high) and a plain-text summary. |
-| `src/graph/workers/referral.py` | Two node functions: `referral_node` always drafts an SIU referral (only ever reached for high-risk claims) and `clearance_node` always drafts a clearance note (reached otherwise) — two genuinely different graph destinations, not an if/else inside one node. |
-| `src/graph/supervisor.py` | The supervisor hub node plus `route_from_supervisor` — the conditional-edge function with three state-driven branches: (1) dispatch to whichever worker hasn't run yet (AC-02); (2) skip network-analysis when signal-collection found nothing worth linking; (3) route to `referral` when risk is HIGH, `clearance` otherwise — (2) and (3) are AC-03's two distinct conditional edges. |
-| `src/graph/build_graph.py` | Wires all six nodes (supervisor + 5 workers, including the split referral/clearance pair) and edges into a compiled LangGraph app; a `run_claim()` helper re-validates the final state as a typed object. |
-| `src/graph/checkpoint.py` | A SQLite-backed checkpointer (AC-05) that lets a paused investigation be resumed later — including from a brand-new process, not just an in-memory continuation. |
-| `docs/agent-pattern-rationale.md` | Why a supervisor-router loop was chosen over a static pipeline or a single ReAct agent, and how today's rule-based workers relate to the MCP/LLM-backed versions coming in Phase 3. |
-| `evidence/phase2_orchestration_transcript.md` | Two full captured runs side by side: `claim_001` (strong-indicator, reaches `referral`, never touches `clearance`) and `claim_002` (low-risk, reaches `clearance`, never touches `referral` or `network_analysis`) — proving the two paths are genuinely mutually exclusive, plus the outcome for all three sample claims. |
-| `tests/test_state.py`, `test_routing.py`, `test_structured_output.py`, `test_checkpoint_resume.py` | One test file per AC (01, 03, 04, 05 respectively — AC-02 is proven by the committed transcript above). All 23 tests pass. |
+| File                                                                                                       | What it contains                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pyproject.toml`                                                                                         | One-line pytest config so tests can`import` project code from the repo root regardless of which folder pytest is run from.                                                                                                                                                                                                                                                                    |
+| `src/graph/state.py`                                                                                     | The typed "state" object (AC-01) — the single structured record passed from node to node. Defines the claim itself, its (untrusted) narrative text, and slots for each worker's output.                                                                                                                                                                                                        |
+| `src/graph/workers/signal_collection.py`                                                                 | Deterministic rule-based fraud-signal check (high claim value, repeat-entity wording, missing documentation) — a Phase 2 stand-in for the MCP`fraud_rules`/`claim_history` tools that land in Phase 3.                                                                                                                                                                                     |
+| `src/graph/workers/network_analysis.py`                                                                  | A small embedded synthetic entity-link table (standing in for the MCP`entity_lookup` tool) that flags whether a claimant shares links with prior claims.                                                                                                                                                                                                                                      |
+| `src/graph/workers/evidence_summary.py`                                                                  | Combines the two workers above into a risk level (low/medium/high) and a plain-text summary.                                                                                                                                                                                                                                                                                                    |
+| `src/graph/workers/referral.py`                                                                          | Two node functions:`referral_node` always drafts an SIU referral (only ever reached for high-risk claims) and `clearance_node` always drafts a clearance note (reached otherwise) — two genuinely different graph destinations, not an if/else inside one node.                                                                                                                            |
+| `src/graph/supervisor.py`                                                                                | The supervisor hub node plus`route_from_supervisor` — the conditional-edge function with three state-driven branches: (1) dispatch to whichever worker hasn't run yet (AC-02); (2) skip network-analysis when signal-collection found nothing worth linking; (3) route to `referral` when risk is HIGH, `clearance` otherwise — (2) and (3) are AC-03's two distinct conditional edges. |
+| `src/graph/build_graph.py`                                                                               | Wires all six nodes (supervisor + 5 workers, including the split referral/clearance pair) and edges into a compiled LangGraph app; a`run_claim()` helper re-validates the final state as a typed object.                                                                                                                                                                                      |
+| `src/graph/checkpoint.py`                                                                                | A SQLite-backed checkpointer (AC-05) that lets a paused investigation be resumed later — including from a brand-new process, not just an in-memory continuation.                                                                                                                                                                                                                               |
+| `docs/agent-pattern-rationale.md`                                                                        | Why a supervisor-router loop was chosen over a static pipeline or a single ReAct agent, and how today's rule-based workers relate to the MCP/LLM-backed versions coming in Phase 3.                                                                                                                                                                                                             |
+| `evidence/phase2_orchestration_transcript.md`                                                            | Two full captured runs side by side:`claim_001` (strong-indicator, reaches `referral`, never touches `clearance`) and `claim_002` (low-risk, reaches `clearance`, never touches `referral` or `network_analysis`) — proving the two paths are genuinely mutually exclusive, plus the outcome for all three sample claims.                                                        |
+| `tests/test_state.py`, `test_routing.py`, `test_structured_output.py`, `test_checkpoint_resume.py` | One test file per AC (01, 03, 04, 05 respectively — AC-02 is proven by the committed transcript above). All 23 tests pass.                                                                                                                                                                                                                                                                     |
 
 **Two bugs worth noting (both fixed during Phase 2):**
+
 1. The first version of the network-analysis-skip branch caused an infinite
    loop — the graph kept re-selecting the same skip path because the skipped
    field was never written back to state. Fixed by having `evidence_summary`
@@ -104,35 +107,35 @@ against a mocked response. The key gets supplied later, before Phase 4.
 
 **Files created so far:**
 
-| File | What it contains | Status |
-|---|---|---|
-| `mcp_server/data.py` | Synthetic domain data (prior claims, entity links, fraud rule thresholds, the indicator catalog) shared by the tools below — centralizes what were separate Phase 2 stubs. | done |
-| `mcp_server/tools/claim_history.py`, `fraud_rules.py`, `entity_lookup.py` | The three MCP tools (AC-09 needs >=2). | done |
-| `mcp_server/resources/fraud_indicator_catalog.py` | The one required MCP resource — the fraud-typology catalog as JSON. | done |
-| `mcp_server/server.py` | Wires the above into a `FastMCP` server over stdio (`python -m mcp_server.server`). | done |
-| `tests/test_mcp_server.py` | Connects a real MCP client to the server as a subprocess over stdio (not just calling the Python functions directly) — tool discovery, all three tools, and the resource read. 7 tests. | done |
-| `src/mcp_client.py` | The `langchain-mcp-adapters` wiring (AC-10) — loads the MCP server's tools as LangChain tool objects. This is the module the worker nodes will call once the Gemini upgrade lands; today it's exercised directly (not yet wired into `src/graph/workers/`, which still use Phase 2's stub data). | done |
-| `tests/test_mcp_adapter_integration.py`, `evidence/phase3_mcp_tool_call_transcript.md` | Proof the adapter integration works end-to-end against the real server process, plus a committed transcript invoking all three tools against `claim_001`. | done |
-| `docs/mcp-integration-decision.md` | MCP vs. direct API vs. direct-DB vs. A2A, and why MCP fits this project's three domain lookups. | done |
-| `src/context/quarantine.py`, `tests/test_quarantine.py` | The one place claim narrative text may enter a prompt-shaped context — always inside a fixed labeled boundary. Tested against `claim_003`'s deliberately adversarial "ignore all instructions" narrative: the phrase stays strictly inside the delimited block, and a heuristic scanner flags it without blocking or altering it. | done |
-| `src/memory/short_term.py` | In-process, per-session working memory (AC-06's short-term tier). | done |
-| `src/memory/long_term_store.py` | Chroma-backed semantic memory with Sentence-Transformers embeddings, persisted to disk (AC-06's long-term tier). Recall is proven by *semantic* similarity — the test query is worded differently from the stored fact. | done |
-| `tests/test_cross_session_persistence.py`, `evidence/phase3_memory_cross_session_test_output.log` | AC-07 proof: two independent store connections opened back-to-back in the same pytest process — the second shares no in-memory state with the first, so a recall can only have come from disk. Runs within one OS process rather than two (see the note below); the reasoning for why that still satisfies "new session" is recorded in `docs/acceptance-criteria.md`'s AC-07 row and in the evidence log itself. | done |
-| `src/memory/eviction_policy.py`, `tests/test_eviction_policy.py`, `docs/memory-policy.md` | TTL policy with an importance-weighted override (AC-08) — a fact past its 30-day TTL is evicted unless its importance score is high enough to survive regardless of age. Rationale for TTL+importance over plain LRU is in the policy doc. | done |
-| `docs/context-engineering.md` | Write/select/compress/isolate mapped to actual code, not just described abstractly. | done |
-| `src/config.py` | Loads `GEMINI_API_KEY`/model settings from the environment (deferred from Phase 2, `plan.md` D-5 — nothing needed it until now). | done |
-| `src/context/summarization_middleware.py`, `tests/test_summarization_middleware.py`, `evidence/phase3_summarization_pending_verification.md` | NFR-08. `pytest` covers the threshold check and the no-key guard (no live call in the regular suite). Live-verified separately with 1 real call against a 4,347-char synthetic thread — the summary preserved every material fact (amount, both matched rules, the linked entity, shared prior claim ids, risk level, referral outcome) with nothing invented. | done — live-verified |
-| `src/llm.py`, `evidence/phase3_gemini_live_verification.md` | The Gemini worker upgrade (signal_collection/network_analysis/evidence_summary/referral/clearance — see the big note below) plus its live-verification transcript: 2 full sample claims run through `build_graph(live=True)`, one real bug found and fixed mid-verification. | done — live-verified |
+| File                                                                                                                                               | What it contains                                                                                                                                                                                                                                                                                                                                                                                                    | Status                |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `mcp_server/data.py`                                                                                                                             | Synthetic domain data (prior claims, entity links, fraud rule thresholds, the indicator catalog) shared by the tools below — centralizes what were separate Phase 2 stubs.                                                                                                                                                                                                                                         | done                  |
+| `mcp_server/tools/claim_history.py`, `fraud_rules.py`, `entity_lookup.py`                                                                    | The three MCP tools (AC-09 needs >=2).                                                                                                                                                                                                                                                                                                                                                                              | done                  |
+| `mcp_server/resources/fraud_indicator_catalog.py`                                                                                                | The one required MCP resource — the fraud-typology catalog as JSON.                                                                                                                                                                                                                                                                                                                                                | done                  |
+| `mcp_server/server.py`                                                                                                                           | Wires the above into a`FastMCP` server over stdio (`python -m mcp_server.server`).                                                                                                                                                                                                                                                                                                                              | done                  |
+| `tests/test_mcp_server.py`                                                                                                                       | Connects a real MCP client to the server as a subprocess over stdio (not just calling the Python functions directly) — tool discovery, all three tools, and the resource read. 7 tests.                                                                                                                                                                                                                            | done                  |
+| `src/mcp_client.py`                                                                                                                              | The`langchain-mcp-adapters` wiring (AC-10) — loads the MCP server's tools as LangChain tool objects. This is the module the worker nodes will call once the Gemini upgrade lands; today it's exercised directly (not yet wired into `src/graph/workers/`, which still use Phase 2's stub data).                                                                                                                | done                  |
+| `tests/test_mcp_adapter_integration.py`, `evidence/phase3_mcp_tool_call_transcript.md`                                                         | Proof the adapter integration works end-to-end against the real server process, plus a committed transcript invoking all three tools against`claim_001`.                                                                                                                                                                                                                                                          | done                  |
+| `docs/mcp-integration-decision.md`                                                                                                               | MCP vs. direct API vs. direct-DB vs. A2A, and why MCP fits this project's three domain lookups.                                                                                                                                                                                                                                                                                                                     | done                  |
+| `src/context/quarantine.py`, `tests/test_quarantine.py`                                                                                        | The one place claim narrative text may enter a prompt-shaped context — always inside a fixed labeled boundary. Tested against`claim_003`'s deliberately adversarial "ignore all instructions" narrative: the phrase stays strictly inside the delimited block, and a heuristic scanner flags it without blocking or altering it.                                                                                 | done                  |
+| `src/memory/short_term.py`                                                                                                                       | In-process, per-session working memory (AC-06's short-term tier).                                                                                                                                                                                                                                                                                                                                                   | done                  |
+| `src/memory/long_term_store.py`                                                                                                                  | Chroma-backed semantic memory with Sentence-Transformers embeddings, persisted to disk (AC-06's long-term tier). Recall is proven by*semantic* similarity — the test query is worded differently from the stored fact.                                                                                                                                                                                           | done                  |
+| `tests/test_cross_session_persistence.py`, `evidence/phase3_memory_cross_session_test_output.log`                                              | AC-07 proof: two independent store connections opened back-to-back in the same pytest process — the second shares no in-memory state with the first, so a recall can only have come from disk. Runs within one OS process rather than two (see the note below); the reasoning for why that still satisfies "new session" is recorded in`docs/acceptance-criteria.md`'s AC-07 row and in the evidence log itself. | done                  |
+| `src/memory/eviction_policy.py`, `tests/test_eviction_policy.py`, `docs/memory-policy.md`                                                    | TTL policy with an importance-weighted override (AC-08) — a fact past its 30-day TTL is evicted unless its importance score is high enough to survive regardless of age. Rationale for TTL+importance over plain LRU is in the policy doc.                                                                                                                                                                         | done                  |
+| `docs/context-engineering.md`                                                                                                                    | Write/select/compress/isolate mapped to actual code, not just described abstractly.                                                                                                                                                                                                                                                                                                                                 | done                  |
+| `src/config.py`                                                                                                                                  | Loads`GEMINI_API_KEY`/model settings from the environment (deferred from Phase 2, `plan.md` D-5 — nothing needed it until now).                                                                                                                                                                                                                                                                                | done                  |
+| `src/context/summarization_middleware.py`, `tests/test_summarization_middleware.py`, `evidence/phase3_summarization_pending_verification.md` | NFR-08.`pytest` covers the threshold check and the no-key guard (no live call in the regular suite). Live-verified separately with 1 real call against a 4,347-char synthetic thread — the summary preserved every material fact (amount, both matched rules, the linked entity, shared prior claim ids, risk level, referral outcome) with nothing invented.                                                    | done — live-verified |
+| `src/llm.py`, `evidence/phase3_gemini_live_verification.md`                                                                                    | The Gemini worker upgrade (signal_collection/network_analysis/evidence_summary/referral/clearance — see the big note below) plus its live-verification transcript: 2 full sample claims run through`build_graph(live=True)`, one real bug found and fixed mid-verification.                                                                                                                                      | done — live-verified |
 
 **Two rigor issues worth noting on the cross-session test, in order:**
+
 1. The first version used two genuinely separate OS subprocesses
    (`subprocess.run`, one writing, one reading) for maximum isolation. That
    version's `subprocess.run(..., text=True)` had no explicit encoding,
    which defaults to `cp1252` on Windows — this crashed (as a
    background-thread warning, not a hard failure) when a subprocess's
    stderr contained unicode progress-bar characters from
-   `sentence-transformers`. Fixed by passing `encoding="utf-8",
-   errors="replace"` explicitly.
+   `sentence-transformers`. Fixed by passing `encoding="utf-8", errors="replace"` explicitly.
 2. Even after that fix, the subprocess version started hanging
    indefinitely and had to be killed — specifically when pytest spawned the
    write/read scripts as child subprocesses, not when the exact same
@@ -166,6 +169,7 @@ contradict the routing decision).
 
 Two real bugs were caught during live verification, both fixed and both
 documented in `evidence/phase3_gemini_live_verification.md`:
+
 1. `src/config.py` never actually called `load_dotenv()`, so `.env` was
    silently ignored and the very first live call failed with "no API key"
    even though one was set — this predates the Gemini work and would have
@@ -195,16 +199,16 @@ of just `evidence_summary` after the prompt fix, and 1 standalone
 
 **Files created and what each covers:**
 
-| File | What it contains |
-|---|---|
-| `data/fraud_typology_corpus/*.md` | 5 short synthetic reference docs, one per fraud typology (high-value outlier, repeat-claimant pattern, documentation gap, staged collision, rapid policy-to-claim interval). |
-| `src/rag/fraud_indicator_index.py` | Indexes the corpus into a Chroma collection (local Sentence-Transformers embeddings, no Gemini) and exposes `search()`. Reuses the same `LocalEmbeddingFunction` built for Phase 3's memory store (made public — was `_LocalEmbeddingFunction` — since it's now shared across two modules). |
-| `src/rag/rag_tool.py` | `fraud_typology_lookup` (a plain LangChain tool over the index) and `decide_and_lookup_typology()` — the agentic part: Gemini is given the tool and the claim's evidence summary and decides for itself whether to call it (AC-11 requires this be the model's own choice, not a Python `if`). |
-| `tests/test_rag_tool_invocation.py` | Deterministic only: the index returns the right typology for a given query (no Gemini), and the decision step refuses to run without a real API key. 4 tests. |
-| `src/reflection/self_healing_loop.py` | `run_with_self_healing()` — retries on exception (simulated tool failure) or on low confidence, where confidence comes from a *separate* Gemini call (`reflect_on_output`) critiquing the prior attempt, not a bare threshold. Explicit exit after `MAX_RETRIES` (2) — does not loop forever. Also covers NFR-07 (per-attempt timeout, explicit retry count, explicit exit). |
-| `tests/test_reflection_loop.py` | Deterministic only: retry-on-exception, retry-on-low-confidence, and both exhausted-retries exit paths, with `reflect_on_output` monkeypatched to canned judgments — proves the control flow without spending a call. 5 tests. |
-| `evidence/phase4_rag_decision_trace.md` | Live proof (2 calls): one claim with real fraud signals where the model decided to call the tool (and formed its own search query, retrieving the correct typology), one with none where it correctly declined and explained why. |
-| `evidence/phase4_reflection_trace.md` | Live proof (3 calls): a simulated tool-failure recovery, and a genuinely low-confidence output — a deliberately overreaching, unsupported claim scored **0.2** by the live model — that retried to a well-grounded one scored **0.95**. Not scripted; the scores are the model's own judgment. |
+| File                                      | What it contains                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data/fraud_typology_corpus/*.md`       | 5 short synthetic reference docs, one per fraud typology (high-value outlier, repeat-claimant pattern, documentation gap, staged collision, rapid policy-to-claim interval).                                                                                                                                                                                                           |
+| `src/rag/fraud_indicator_index.py`      | Indexes the corpus into a Chroma collection (local Sentence-Transformers embeddings, no Gemini) and exposes`search()`. Reuses the same `LocalEmbeddingFunction` built for Phase 3's memory store (made public — was `_LocalEmbeddingFunction` — since it's now shared across two modules).                                                                                     |
+| `src/rag/rag_tool.py`                   | `fraud_typology_lookup` (a plain LangChain tool over the index) and `decide_and_lookup_typology()` — the agentic part: Gemini is given the tool and the claim's evidence summary and decides for itself whether to call it (AC-11 requires this be the model's own choice, not a Python `if`).                                                                                  |
+| `tests/test_rag_tool_invocation.py`     | Deterministic only: the index returns the right typology for a given query (no Gemini), and the decision step refuses to run without a real API key. 4 tests.                                                                                                                                                                                                                          |
+| `src/reflection/self_healing_loop.py`   | `run_with_self_healing()` — retries on exception (simulated tool failure) or on low confidence, where confidence comes from a *separate* Gemini call (`reflect_on_output`) critiquing the prior attempt, not a bare threshold. Explicit exit after `MAX_RETRIES` (2) — does not loop forever. Also covers NFR-07 (per-attempt timeout, explicit retry count, explicit exit). |
+| `tests/test_reflection_loop.py`         | Deterministic only: retry-on-exception, retry-on-low-confidence, and both exhausted-retries exit paths, with`reflect_on_output` monkeypatched to canned judgments — proves the control flow without spending a call. 5 tests.                                                                                                                                                       |
+| `evidence/phase4_rag_decision_trace.md` | Live proof (2 calls): one claim with real fraud signals where the model decided to call the tool (and formed its own search query, retrieving the correct typology), one with none where it correctly declined and explained why.                                                                                                                                                      |
+| `evidence/phase4_reflection_trace.md`   | Live proof (3 calls): a simulated tool-failure recovery, and a genuinely low-confidence output — a deliberately overreaching, unsupported claim scored**0.2** by the live model — that retried to a well-grounded one scored **0.95**. Not scripted; the scores are the model's own judgment.                                                                            |
 
 **Live verification call budget: 5 calls total**, matching the estimate given before starting (2 RAG + 3 reflection). All code was written and fully tested deterministically first (0 calls) before any live call was spent — same discipline as Phase 3.
 
@@ -216,13 +220,13 @@ No bugs found during this phase's live verification (unlike Phase 3, which caugh
 
 **Files created and what each covers:**
 
-| File | What it contains |
-|---|---|
-| `src/interface/cli.py` | The single documented reproducibility command — `python -m src.interface.cli` runs every sample claim end to end with zero setup beyond `pip install`, using the deterministic default graph (no API key needed). `--live` switches to the real Gemini-backed graph. |
-| `src/interface/streamlit_app.py` | Secondary UI (Good-to-Have) over the same graph — shows the routing path taken and lets you search long-term memory. Runs the graph exactly once per click (not twice), so `--live` mode never double-spends Gemini calls. Smoke-tested headless (`streamlit run ... --server.headless true`) — confirmed it starts and serves without a runtime error. |
-| `tests/test_cli.py` | Deterministic plumbing tests (argument handling, claim loading, directory iteration) — the graph itself is already covered by the Phase 2/3 suite, so this doesn't re-test that. 3 tests. |
-| `README.md` | Full quick-start, the `--live` path, the Streamlit command, test-suite instructions, and an architecture summary linking to every design-rationale doc. |
-| `evidence/phase5_full_run_log.json` | All 3 sample claims run through the deterministic default graph via the documented single command — 0 Gemini calls, since this is literally what that command produces and the live-mode equivalent is already committed elsewhere (Phase 3/4 evidence). |
+| File                                  | What it contains                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/interface/cli.py`              | The single documented reproducibility command —`python -m src.interface.cli` runs every sample claim end to end with zero setup beyond `pip install`, using the deterministic default graph (no API key needed). `--live` switches to the real Gemini-backed graph.                                                                                   |
+| `src/interface/streamlit_app.py`    | Secondary UI (Good-to-Have) over the same graph — shows the routing path taken and lets you search long-term memory. Runs the graph exactly once per click (not twice), so`--live` mode never double-spends Gemini calls. Smoke-tested headless (`streamlit run ... --server.headless true`) — confirmed it starts and serves without a runtime error. |
+| `tests/test_cli.py`                 | Deterministic plumbing tests (argument handling, claim loading, directory iteration) — the graph itself is already covered by the Phase 2/3 suite, so this doesn't re-test that. 3 tests.                                                                                                                                                                   |
+| `README.md`                         | Full quick-start, the`--live` path, the Streamlit command, test-suite instructions, and an architecture summary linking to every design-rationale doc.                                                                                                                                                                                                     |
+| `evidence/phase5_full_run_log.json` | All 3 sample claims run through the deterministic default graph via the documented single command — 0 Gemini calls, since this is literally what that command produces and the live-mode equivalent is already committed elsewhere (Phase 3/4 evidence).                                                                                                    |
 
 **AC-traceability pass — done programmatically, not just by eye:** every
 evidence/test file referenced in `docs/acceptance-criteria.md` was checked
@@ -246,9 +250,10 @@ never exercised it for real.
 Fixed by wiring a `_record_outcome()` call into all four decision nodes
 (`referral_node`, `clearance_node`, and their `_live` variants,
 `src/graph/workers/referral.py`) — each writes a short fact ("claim X
-(entity Y): <decision>, risk=<level>. <rationale>") to long-term memory
+(entity Y): <decision></decision>, risk=<level></level>. <rationale></rationale>") to long-term memory
 right after the final decision is made. Two supporting fixes were needed
 alongside this:
+
 - `write_fact()` gained an optional `fact_id` parameter using `upsert`
   instead of `add` when given — the graph passes a deterministic
   `outcome-{claim_id}` id, so re-investigating the same claim updates its
@@ -294,6 +299,7 @@ dedicated one-off scripts, never by an actual claim investigation.
 Fixed by extending two existing nodes rather than adding new graph nodes
 (same "extend, don't restructure" approach as the memory fix, so no
 topology/routing changes and no risk to the node-sequence tests):
+
 - `evidence_summary_node_live` now calls `decide_and_lookup_typology()`
   right after writing the risk summary, folding the retrieved typology text
   into `summary_text` when the model decides a lookup is warranted.
@@ -335,6 +341,91 @@ is completely unaffected — none of this runs unless `--live` is passed.
 
 ---
 
+## Phase 6 — Agent Enhancements (Good-to-Have completion) — DONE
+
+**What this phase is for:** `docs/ref_doc.md` Section 8.2 lists 5
+Good-to-Have items that differentiate Merit/Distinction submissions but
+aren't required for the 100 base marks. Phase 5 delivered 2 of them
+(the Streamlit UI, importance-weighted memory) as a side effect of other
+work. This phase picks up the remaining 3 on purpose, so nothing in Section
+8.2 is left undone.
+
+**Branch:** `feature/agent-enhancements` (off `feature/polish-reproducibility`
+— Phase 5 — opened after Phase 5's MR was already merged on the office
+laptop)
+
+**Files created and what each covers:**
+
+| File | What it contains |
+| --- | --- |
+| `docs/snippets/` | UI screenshots. |
+| `policy_mcp_server/data.py`, `server.py` | A second, independent MCP server (its own SQLite file, its own stdio process, separate from `mcp_server/`) exposing one tool: `get_policy_details(policy_number)` — returns a policy's coverage amount and, importantly, its start date. Good-to-Have #2. |
+| `src/mcp_client.py` (extended) | `MultiServerMCPClient` already supports multiple servers natively — both `mcp_server/` and `policy_mcp_server/` are registered in the same connection dict, so `get_mcp_tools()` returns tools from both merged into one list. |
+| `src/graph/workers/signal_collection.py` (extended) | The live signal-collection step now also calls `get_policy_details` and is told to flag a "rapid policy-to-claim interval" when the incident date falls suspiciously soon after the policy started — a genuinely new fraud signal that was impossible to detect before, since nothing previously had access to a policy's start date. |
+| `src/analysis/link_analysis.py` | Cross-claim link-analysis. Good-to-Have #4. Different question from the existing per-claim `entity_lookup` worker call: instead of "what is *this* claimant linked to," it asks "which entities appear on more than one claim, across everything we know about" — sample claims plus the synthetic entity-link and claim-history records. Wired into the Streamlit UI as a new section. |
+| `src/single_agent/investigate.py` | The single-vs-multi comparison run. Good-to-Have #1. Gives one LangGraph ReAct agent every MCP tool the four-worker pipeline splits across nodes, and lets it decide on its own which to call, producing one combined structured result — to compare against the actual multi-agent pipeline, not replace it. |
+| `tests/test_policy_mcp_server.py`, `test_link_analysis.py`, `test_single_agent.py`, plus 2 new tests in `test_mcp_adapter_integration.py` | 13 new tests, all passing, none needing a live API key. |
+| `evidence/gth_second_mcp_server.md`, `evidence/gth_single_vs_multi_comparison.md` | Full write-ups of both live verifications, including the bugs found (below). |
+| `docs/single-vs-multi-agent.md` (extended) | New Section 3 turning the previously-argued single-vs-multi decision into a decision backed by a real comparison run. |
+
+**Two real bugs found and fixed during this phase's live verification:**
+
+1. **Reflection couldn't see what it was checking.** The first live run of
+   the new policy-lookup signal scored it right at the retry threshold
+   (confidence 0.6), with the model's own reasoning saying the signal was
+   "not present in the input data." That was technically correct from the
+   reflection step's point of view — it was only ever shown the *produced*
+   result, never the actual tool results (the real policy dates) that
+   justified the new signal, so it had no way to confirm the signal was
+   grounded rather than invented. Fixed by having the signal-collection
+   attempt function return the tool results alongside its output, and
+   showing both to the reflector. Confidence went from 0.6 to 0.95 on
+   re-verification, with the reasoning now correctly citing the actual
+   policy start date and incident date.
+2. **The single-agent variant failed on its very first live attempt** — but
+   only after already spending 4 real tool calls, which is itself worth
+   noting (an unannounced exploratory test, a deviation from the usual
+   "estimate calls before running" discipline used everywhere else in this
+   project). The error: `ValueError: Model 'gemini-3.5-flash-lite' does not
+   support model prefilling. The final request turn must be a user message
+   or a function response.` Root cause: LangGraph's `create_react_agent`
+   has a built-in `response_format=` mechanism that, after the tool-calling
+   turns finish, asks the model directly for structured output — but that
+   request effectively prefills the model's own turn, which this Gemini
+   model rejects outright. Fixed by not using that built-in mechanism at
+   all: the ReAct loop now runs to completion in plain text with no
+   `response_format`, and a separate, explicit
+   `get_llm().with_structured_output(SingleAgentResult)` call extracts the
+   structured result afterward, with its own message list ending on a
+   fresh `HumanMessage` — exactly the shape Gemini requires. Verified with
+   a dedicated mocked test
+   (`test_extraction_calls_final_message_is_a_fresh_human_message`) that
+   checks the extraction call's last message really is a `HumanMessage`,
+   not just that some structured result comes back.
+
+**A real finding, not just a bug fix:** live-verifying the single-agent
+variant against `claim_003` produced the same referral outcome as the
+multi-agent pipeline, but its fraud-signal list was missing the
+rapid-policy-to-claim-interval signal the multi-agent pipeline's dedicated
+signal-collection step always checks for. The single agent, choosing its
+own tools, didn't surface it even though the same tool was available to it.
+This is now the concrete evidence behind the single-vs-multi design
+argument in `docs/single-vs-multi-agent.md` — not just an abstract
+preference for splitting responsibilities across workers, but a real run
+showing what actually gets missed when one agent decides for itself.
+
+**Call budget:** ~5-6 live calls for the second-MCP-server verification
+(part of the normal `claim_003` run), plus ~10 calls across the single-agent
+variant's two live runs (`claim_001`, `claim_003` — each roughly 4-5
+tool-call turns plus one extraction call), including the calls spent on the
+first, failed attempt before the fix.
+
+No changes were made to any mandatory AC, NFR, or rubric-scored file in this
+phase — every file above is additive, and the full `pytest` suite (84 tests
+after this phase, up from 72) stays green throughout.
+
+---
+
 ## Branch/commit model, in one paragraph
 
 Each phase lives on its own branch, and each branch is built on top of the
@@ -344,4 +435,7 @@ contains everything from `main`. Nothing is merged locally; that happens later
 on the office laptop via GitLab merge requests, in order, one phase at a time.
 Within a branch, work lands as several small commits (one idea per commit)
 rather than one big commit per phase — see `plan.md` Section 6 for the full
-rationale.
+rationale. `feature/agent-enhancements` (Phase 6) is a sixth branch added
+after Phase 5's branch was already merged into `main`, stacked on top of
+`feature/polish-reproducibility` the same way every earlier branch stacks on
+the one before it.

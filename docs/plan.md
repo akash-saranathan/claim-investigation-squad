@@ -176,13 +176,77 @@ produces — the live-mode equivalent is already committed at
 files, so this wasn't re-run live to avoid spending calls on a duplicate
 demonstration.
 
-**Good-to-haves actually delivered** (not required, but landed as a side
-effect of earlier decisions): the Streamlit secondary UI (committed
-`src/interface/streamlit_app.py`, smoke-tested headless). Not attempted:
-single-vs-multi comparison run, second MCP server/A2A demo,
-importance-weighted semantic memory beyond what AC-08 already covers,
-link-analysis UI — these remain optional Distinction-differentiators per
-`docs/ref_doc.md` Section 8.2, not required for the 100 base marks.
+**Good-to-haves actually delivered in Phase 5** (not required, but landed as
+a side effect of earlier decisions): the Streamlit secondary UI (committed
+`src/interface/streamlit_app.py`, smoke-tested headless) and
+importance-weighted semantic memory (`src/memory/eviction_policy.py`'s
+TTL+importance override over the Chroma/Sentence-Transformers store already
+built for AC-06/AC-08). The remaining three Good-to-Have items — single-vs-
+multi comparison run, second MCP server, and cross-claim link-analysis —
+were not attempted in Phase 5 and were picked up afterward; see Phase 6
+below.
+
+### Phase 6 — Agent Enhancements (Good-to-Have completion) — DONE
+Branch: `feature/agent-enhancements` (off `feature/polish-reproducibility`, i.e. Phase 5)
+
+Not part of the original 5-phase breakdown — added afterward specifically to
+complete the remaining `docs/ref_doc.md` Section 8.2 Good-to-Have items that
+Phase 5 left unattempted (see the note above). All 5 Good-to-Have items are
+covered once this phase is done; none of it changes any mandatory AC, NFR,
+or rubric-parameter scoring — Good-to-Haves differentiate Merit/Distinction
+per Section 8, they are not part of the 100 base marks.
+
+**Delivers**
+- `docs/snippets/`: UI screenshots.
+- `policy_mcp_server/`: a second, independent SQLite-backed MCP server
+  (stdio, its own process) exposing `get_policy_details(policy_number)` —
+  Good-to-Have #2. Registered alongside the original `mcp_server/` in
+  `src/mcp_client.py`'s `MultiServerMCPClient` connection dict, so
+  `get_mcp_tools()` returns tools from both servers. Wired into
+  `signal_collection_node_live`, which now checks policy start date against
+  incident date for a "rapid policy-to-claim interval" signal — a genuinely
+  new capability, not a decorative duplicate, since nothing previously had
+  access to a policy's start date. See `evidence/gth_second_mcp_server.md`.
+- `src/analysis/link_analysis.py`: cross-claim link-analysis — Good-to-Have
+  #4. Deliberately distinct from the existing per-claim `entity_lookup`
+  worker call: this answers "which entities appear across *every* claim we
+  know about" rather than "what is this one claimant linked to." Wired into
+  `src/interface/streamlit_app.py` as a new UI section.
+- `src/single_agent/investigate.py`: the single-vs-multi comparison run —
+  Good-to-Have #1. One `create_react_agent` given every MCP tool the
+  four-worker pipeline splits across nodes. See
+  `evidence/gth_single_vs_multi_comparison.md` and
+  `docs/single-vs-multi-agent.md` Section 3 for the write-up and finding.
+- `tests/test_policy_mcp_server.py`, `tests/test_link_analysis.py`,
+  `tests/test_single_agent.py`, plus 2 new tests added to
+  `tests/test_mcp_adapter_integration.py` — 13 new tests, all deterministic
+  and mocked/local (no live-call cost in the regular suite).
+
+**Two real bugs found and fixed during this phase's live verification:**
+
+1. The reflection step's confidence judgment scored the new rapid-policy
+   signal at exactly the retry threshold (0.6), reasoning it was "not
+   present in the input data" — technically true from the reflector's point
+   of view, since `_attempt_signal_collection`'s `describe_output` only
+   included the produced result, not the actual tool results that grounded
+   it. Fixed by having the function return both the tool results and the
+   result, and including both in what the reflector sees. Confidence rose
+   to 0.95 on re-verification, with reasoning now correctly citing the
+   actual policy/incident dates. See `evidence/gth_second_mcp_server.md`.
+2. The single-agent variant's first live run failed after 4 genuine tool
+   calls with `ValueError: Model 'gemini-3.5-flash-lite' does not support
+   model prefilling` — `create_react_agent`'s built-in `response_format`
+   mechanism requests structured output in a way this Gemini model rejects
+   after tool-calling turns. Fixed by not passing `response_format` to
+   `create_react_agent` at all; instead the ReAct loop runs to completion in
+   plain text, then a separate `get_llm().with_structured_output(...)` call
+   extracts the structured result, its message list ending on a fresh
+   `HumanMessage`. See `evidence/gth_single_vs_multi_comparison.md`.
+
+**Satisfies**
+- No new ACs, NFRs, or mandatory rubric parameters (all optional
+  Good-to-Have work). Completes `docs/ref_doc.md` Section 8.2 in full (all
+  5 items now delivered across Phases 5 and 6).
 
 ---
 
@@ -365,9 +429,13 @@ mcp_proj/
 │   │   └── rag_tool.py                    Phase 4 — AC-11
 │   ├── reflection/
 │   │   └── self_healing_loop.py           Phase 4 — AC-12, NFR-07
+│   ├── analysis/
+│   │   └── link_analysis.py               Phase 6 — Good-to-Have #4 (cross-claim link-analysis)
+│   ├── single_agent/
+│   │   └── investigate.py                 Phase 6 — Good-to-Have #1 (single-vs-multi comparison)
 │   └── interface/
 │       ├── cli.py                         Phase 2 (minimal), formalized Phase 5 — primary, mandatory (NFR-02)
-│       └── streamlit_app.py               Phase 5 — secondary UI on the same graph (Good-to-Have, Section 8.2)
+│       └── streamlit_app.py               Phase 5 — secondary UI on the same graph (Good-to-Have, Section 8.2); Phase 6 adds the link-analysis section
 ├── mcp_server/
 │   ├── server.py                          Phase 3 — AC-09
 │   ├── tools/
@@ -376,6 +444,9 @@ mcp_proj/
 │   │   └── entity_lookup.py               Phase 3
 │   └── resources/
 │       └── fraud_indicator_catalog.py     Phase 3
+├── policy_mcp_server/
+│   ├── data.py                            Phase 6 — synthetic policy data
+│   └── server.py                          Phase 6 — Good-to-Have #2 (second MCP server)
 ├── data/
 │   └── fraud_typology_corpus/             Phase 4 — synthetic RAG source docs
 ├── sample_claims/
@@ -386,7 +457,9 @@ mcp_proj/
 │   ├── phase3_memory_cross_session_test_output.log   Phase 3
 │   ├── phase4_rag_decision_trace.md       Phase 4
 │   ├── phase4_reflection_trace.md         Phase 4
-│   └── phase5_full_run_log.json           Phase 5
+│   ├── phase5_full_run_log.json           Phase 5
+│   ├── gth_second_mcp_server.md           Phase 6
+│   └── gth_single_vs_multi_comparison.md  Phase 6
 └── tests/
     ├── test_state.py                      Phase 2 — AC-01
     ├── test_routing.py                    Phase 2 — AC-03
@@ -398,7 +471,10 @@ mcp_proj/
     ├── test_mcp_server.py                 Phase 3 — AC-09
     ├── test_mcp_adapter_integration.py    Phase 3 — AC-10
     ├── test_rag_tool_invocation.py        Phase 4 — AC-11
-    └── test_reflection_loop.py            Phase 4 — AC-12
+    ├── test_reflection_loop.py            Phase 4 — AC-12
+    ├── test_policy_mcp_server.py          Phase 6 — Good-to-Have #2
+    ├── test_link_analysis.py              Phase 6 — Good-to-Have #4
+    └── test_single_agent.py               Phase 6 — Good-to-Have #1
 ```
 
 ---
@@ -412,6 +488,7 @@ mcp_proj/
 | 3 | `evidence/phase3_mcp_tool_call_transcript.md`, `evidence/phase3_memory_cross_session_test_output.log`, `tests/test_memory_recall.py`, `tests/test_cross_session_persistence.py`, `tests/test_eviction_policy.py`, `tests/test_mcp_server.py`, `tests/test_mcp_adapter_integration.py`, `docs/context-engineering.md`, `docs/mcp-integration-decision.md`, `docs/memory-policy.md` |
 | 4 | `evidence/phase4_rag_decision_trace.md`, `evidence/phase4_reflection_trace.md`, `tests/test_rag_tool_invocation.py`, `tests/test_reflection_loop.py` |
 | 5 | `README.md`, `.env.example`, `evidence/phase5_full_run_log.json`, finalized `docs/acceptance-criteria.md` |
+| 6 (Good-to-Have) | `evidence/gth_second_mcp_server.md`, `evidence/gth_single_vs_multi_comparison.md`, `tests/test_policy_mcp_server.py`, `tests/test_link_analysis.py`, `tests/test_single_agent.py`, `docs/single-vs-multi-agent.md` Section 3 |
 
 ---
 
@@ -493,6 +570,7 @@ main
          └─ feature/mcp-context-memory  (Phase 3)
              └─ feature/rag-reflection  (Phase 4)
                  └─ feature/polish-reproducibility  (Phase 5)
+                     └─ feature/agent-enhancements  (Phase 6 — Good-to-Have completion, added after Phase 5's MR was merged)
 ```
 
 Every branch is ultimately off `main` (transitively, through the stack) but is
@@ -525,4 +603,7 @@ requirement: *"PR-driven Git history: at least 3 PR-driven merges
 via five GitLab MRs (merge-commit method) exceeds the minimum of 3, and the
 only commit made directly to `main` outside of an MR is the single initial
 placeholder commit, which precedes any branch work and contains no
-application code or evidence artifacts.
+application code or evidence artifacts. `feature/agent-enhancements` (Phase
+6) is a sixth branch, opened after Phase 5's MR was already merged, and gets
+its own sixth MR — it does not change the "at least 3" requirement, which
+was already satisfied by the original five.

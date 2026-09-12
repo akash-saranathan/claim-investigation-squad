@@ -64,7 +64,7 @@ mandatory reproducibility path and works standalone without it.
 python -m pytest tests/
 ```
 
-All 72 tests are deterministic and free — none of them make a live Gemini
+All 84 tests are deterministic and free — none of them make a live Gemini
 call (the default graph is used throughout), so the suite runs the same way
 with or without `GEMINI_API_KEY` configured.
 
@@ -77,6 +77,9 @@ with or without `GEMINI_API_KEY` configured.
 - **MCP server** (`mcp_server/`): a custom stdio MCP server exposing
   `claim_history`, `fraud_rules`, and `entity_lookup` tools plus a
   `fraud_indicator_catalog` resource, consumed via `langchain-mcp-adapters`.
+  A second, independent MCP server (`policy_mcp_server/`) exposes
+  `get_policy_details` and is registered alongside the first via
+  `MultiServerMCPClient` — used to detect a rapid policy-to-claim interval.
 - **Context engineering** (`src/context/`): write/select/compress/isolate —
   a quarantine boundary for untrusted claim narrative text, and Gemini-backed
   summarization middleware for long threads.
@@ -88,6 +91,15 @@ with or without `GEMINI_API_KEY` configured.
 - **Reflection/self-healing** (`src/reflection/`): retries on tool failure
   or on a genuinely low model-judged confidence score, with an explicit
   retry cap and timeout — not an infinite loop.
+- **Cross-claim link analysis** (`src/analysis/link_analysis.py`): surfaces
+  entities that appear across more than one claim (shared claimant, shared
+  repair shop, etc.) — a genuinely different question from the per-claim
+  network-analysis worker above, shown in the Streamlit UI.
+- **Single-vs-multi comparison** (`src/single_agent/investigate.py`): a
+  single ReAct agent given every MCP tool the four-worker pipeline splits
+  across nodes, to compare against the graph above. See
+  `docs/single-vs-multi-agent.md` and
+  `evidence/gth_single_vs_multi_comparison.md`.
 
 Every node has two implementations: a deterministic default (fast, free, no
 API key — what the CLI and test suite use unless `--live` is passed) and a
@@ -99,8 +111,11 @@ nodes is plumbing, not reasoning, so there's no `_live` variant of it.
 
 - `docs/business-case.md` — problem, actors, scope, success metrics
 - `docs/acceptance-criteria.md` — every AC-NN in testable form with its evidence
-- `docs/single-vs-multi-agent.md` — why a supervisor + workers, why LangGraph
+- `docs/single-vs-multi-agent.md` — why a supervisor + workers, why LangGraph,
+  plus the Good-to-Have single-vs-multi comparison run's result (Section 3)
 - `docs/agent-pattern-rationale.md` — the supervisor-router pattern
 - `docs/context-engineering.md`, `docs/memory-policy.md`,
   `docs/mcp-integration-decision.md` — design rationale for each subsystem
-- `evidence/` — committed run transcripts, tool-call logs, and live-verification traces
+- `evidence/` — committed run transcripts, tool-call logs, and
+  live-verification traces, including `gth_second_mcp_server.md` and
+  `gth_single_vs_multi_comparison.md` for the two Good-to-Have write-ups
