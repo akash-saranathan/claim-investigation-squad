@@ -1,0 +1,14 @@
+{
+  "claim_id": "CLM-SYN-0001",
+  "synthetic": true,
+  "policy_number": "POL-SYN-88213",
+  "claimant_name": "Priya Raghunathan",
+  "claimant_id": "ENT-SYN-4471",
+  "incident_date": "2026-06-14",
+  "claim_type": "auto_collision",
+  "claimed_amount": 18750.00,
+  "incident_narrative": "Vehicle was rear-ended at a stoplight, requiring full bumper and trunk replacement. No witnesses were present at the time.",
+  "flagged_reason": "claimant_id ENT-SYN-4471 appears on two other closed claims in the last 9 months with the same repair shop reference SHOP-SYN-19",
+  "prior_claims_same_entity": ["CLM-SYN-0009", "CLM-SYN-0014"],
+  "linked_entities": ["ENT-SYN-4471", "SHOP-SYN-19"]
+}

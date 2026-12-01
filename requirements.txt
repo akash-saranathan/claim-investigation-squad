@@ -1,0 +1,21 @@
+# Approved stack per docs/ref_doc.md Section 4 (Google Gemini only, no Docker,
+# no external database service). Pins are added as each phase starts relying
+# on a package; this seed list declares the full stack up front for traceability.
+
+langgraph
+langgraph-checkpoint-sqlite
+langchain-mcp-adapters
+mcp
+langchain-google-genai
+langmem
+chromadb
+sentence-transformers
+pydantic
+python-dotenv
+pytest
+streamlit
+
+# Good-to-Have (docs/ref_doc.md Section 8.2), a2a_demo/ only — the "second
+# MCP server or A2A" bullet is already satisfied by policy_mcp_server/;
+# this is additional, optional bonus work demonstrating the A2A path too.
+a2a-sdk==0.3.26
